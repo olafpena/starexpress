@@ -952,8 +952,37 @@ def valuacion_audatex(pdf):
 # ==========================================================================
 # Ejecución
 # ==========================================================================
+def archivos_en_disco():
+    """URL de cada archivo físico del sitio (/files/... y /private/files/...)."""
+    import os
+
+    urls = set()
+    for carpeta, prefijo in ((("public", "files"), "/files/"), (("private", "files"), "/private/files/")):
+        ruta = frappe.get_site_path(*carpeta)
+        if os.path.isdir(ruta):
+            urls |= {prefijo + n for n in os.listdir(ruta) if os.path.isfile(os.path.join(ruta, n))}
+    return urls
+
+
+def borrar_archivos_huerfanos(antes):
+    """La regresión revierte la base de datos, pero las fotos que subió siguen en disco.
+    Borra las que no tienen File: las nuevas de esta corrida y las reg_* de corridas viejas."""
+    import os
+
+    borrados = 0
+    for url in archivos_en_disco():
+        nombre = url.rsplit("/", 1)[-1]
+        if (url in antes and not nombre.startswith("reg_")) or frappe.db.exists("File", {"file_url": url}):
+            continue
+        carpeta = ("private", "files") if url.startswith("/private/") else ("public", "files")
+        os.remove(frappe.get_site_path(*carpeta, nombre))
+        borrados += 1
+    return borrados
+
+
 def correr(pdf=None):
     global ALMACEN
+    archivos_antes = archivos_en_disco()
     frappe.set_user("Administrator")
     frappe.get_doc("User", "Administrator").add_roles(conf.ROL_SUPERVISOR)
     from taller.erp.configuracion_empresa import almacen_predeterminado
@@ -978,9 +1007,12 @@ def correr(pdf=None):
                 frappe.local.message_log = []
     finally:
         frappe.db.rollback()
+        huerfanos = borrar_archivos_huerfanos(archivos_antes)
 
     for nombre, estado, detalle in resultados:
         print(f"{estado:6} {nombre}" + (f"  ->  {detalle}" if detalle else ""))
     ok = sum(1 for _, estado, _ in resultados if estado == "OK")
     print(f"\n{ok}/{len(resultados)} casos correctos" + ("" if pdf else " (sin PDF: se omitió valuacion_audatex)"))
+    if huerfanos:
+        print(f"{huerfanos} archivo(s) de prueba borrados del disco")
     return ok == len(resultados)
