@@ -338,6 +338,8 @@ def crear_pago(orden, deducible=0):
 # Eventos de documentos de ERPNext (hooks.py -> doc_events)
 # ==========================================================================
 def al_cambiar_documento(doc, method=None):
+    if frappe.flags.taller_limpieza:  # taller/erp/limpieza.py: la orden también se borra
+        return
     nombre = doc.get(CAMPO_ORDEN)
     if not nombre or not frappe.db.exists(DOCTYPE, nombre):
         return
@@ -353,6 +355,8 @@ def al_cambiar_documento(doc, method=None):
 
 
 def al_cambiar_pago(doc, method=None):
+    if frappe.flags.taller_limpieza:
+        return
     ordenes = set()
     for ref in doc.references:
         if ref.reference_doctype in ("Sales Order", "Sales Invoice"):

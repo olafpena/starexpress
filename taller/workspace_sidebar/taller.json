@@ -1,6 +1,6 @@
 {
  "app": "taller",
- "creation": "2026-10-28 17:00:00.000000",
+ "creation": "2026-10-28 20:00:00.000000",
  "docstatus": 0,
  "doctype": "Workspace Sidebar",
  "header_icon": "wrench",
@@ -219,7 +219,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-10-28 17:00:00.000000",
+ "modified": "2026-10-28 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Taller",
  "name": "Taller",

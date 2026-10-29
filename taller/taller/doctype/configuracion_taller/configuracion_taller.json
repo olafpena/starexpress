@@ -1,7 +1,7 @@
 {
  "actions": [],
  "creation": "2026-10-28 17:00:00.000000",
- "modified": "2026-10-28 17:00:00.000000",
+ "modified": "2026-10-28 20:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -28,7 +28,9 @@
   "cuenta_caja",
   "cuenta_banco",
   "seccion_resultado",
-  "configurado_el"
+  "configurado_el",
+  "seccion_limpieza",
+  "ultima_limpieza"
  ],
  "fields": [
   {
@@ -114,6 +116,18 @@
    "fieldname": "configurado_el",
    "fieldtype": "Datetime",
    "label": "Configurado el",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seccion_limpieza",
+   "fieldtype": "Section Break",
+   "label": "Datos de prueba",
+   "description": "El botón \"Borrar datos de prueba del taller\" borra todas las órdenes y lo que cuelga de ellas (inventarios, valuaciones, vehículos, cotizaciones, órdenes de venta, facturas, pagos, proyectos y horas). Conserva catálogos, cuentas y esta configuración."
+  },
+  {
+   "fieldname": "ultima_limpieza",
+   "fieldtype": "Small Text",
+   "label": "Último borrado",
    "read_only": 1
   }
  ],

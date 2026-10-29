@@ -863,6 +863,63 @@ def conceptos_ligados_a_la_valuacion():
     o.save()
 
 
+@caso
+def borrar_datos_de_prueba():
+    from taller.erp import limpieza
+
+    recibir_inventario("MAT-BASE", 5, 600)
+    existencia = lambda: flt(frappe.db.get_value("Bin", {"item_code": "MAT-BASE", "warehouse": ALMACEN}, "actual_qty"))
+    antes = existencia()
+    estatus, reglas = frappe.db.count(conf.DOCTYPE_ESTATUS), frappe.db.count(conf.DOCTYPE_REGLAS)
+    o = orden(placas="LIMP1", checklist_calidad_ok=1, recibido_por="Cliente", fecha_entrega=now_datetime())
+    valuacion_manual(o)
+    o.append("conceptos", {"item_code": "MAT-BASE", "qty": 1})
+    o.save()
+    subir_foto(o.doctype, o.name)
+    enviar("Quotation", documentos.crear_cotizacion(o.name)[0])
+    so = enviar("Sales Order", documentos.crear_ordenes_venta(o.name)[0])
+    pagar(o, 1000)
+    si = enviar("Sales Invoice", documentos.crear_facturas(o.name)[0])
+    pagar(o)
+    o.reload()
+    o = avanza(o, "Enviar a Recepción", "Completar", "Enviar a Carrocería")
+    retrocede_inicio(o, "Carrocería", 2)
+    o = avanza(o, "Completar", "Enviar a Preparación", "Anular", "Enviar a Pintura", "Anular", "Enviar a Armado",
+               "Anular", "Enviar a Pulido", "Anular", "Enviar a Control de calidad", "Completar", "Enviar a Lavado",
+               "Completar", "Enviar a Entrega", "Completar", "Enviar a Cobro", "Completar", "Enviar a Facturación",
+               "Completar")
+    verifica(o.docstatus == 1, f"la orden debía quedar enviada ({o.workflow_state})")
+    # Otra orden del mismo cliente que no se borra
+    ajena = orden(cliente=o.cliente, placas="LIMP2")
+    verifica(existencia() == antes - 1, f"la factura no descontó inventario ({antes} -> {existencia()})")
+
+    objetivos = dict(limpieza.objetivos([o.name], clientes=True))
+    verifica(all(objetivos.get(dt) for dt in ("Payment Entry", "Sales Invoice", "Sales Order", "Quotation",
+                                              "Timesheet", "Valuacion Taller", "Inventario", "Project")),
+             f"faltan documentos por borrar: { {dt: len(n) for dt, n in objetivos.items()} }")
+    bloquea(lambda: limpieza.borrar("borrar", ordenes=[o.name], commit=False), "BORRAR")
+    limpieza.borrar(limpieza.CONFIRMACION, clientes=True, ordenes=[o.name], commit=False)
+
+    quedan = {dt: [n for n in nombres if frappe.db.exists(dt, n)] for dt, nombres in objetivos.items()
+              if dt != "Customer"}
+    verifica(not any(quedan.values()), f"quedaron documentos: {quedan}")
+    vouchers = objetivos["Sales Invoice"] + objetivos["Payment Entry"]
+    verifica(not frappe.db.exists("GL Entry", {"voucher_no": ["in", vouchers]}), "quedaron asientos contables")
+    verifica(not frappe.db.exists("Stock Ledger Entry", {"voucher_no": ["in", objetivos["Sales Invoice"]]}),
+             "quedaron movimientos de inventario")
+    verifica(not frappe.db.exists("File", {"attached_to_doctype": ["in", limpieza.DOCTYPES_TALLER],
+                                           "attached_to_name": ["in", [o.name] + objetivos["Inventario"]]}),
+             "quedaron fotos de la orden")
+    verifica(existencia() == antes, f"el inventario no regresó ({existencia()} y antes {antes})")
+    verifica(frappe.db.exists("Orden Taller", ajena.name) and frappe.db.exists(conf.DOCTYPE_INVENTARIO, ajena.inventario),
+             "se borró una orden que no estaba en la lista")
+    verifica(frappe.db.exists("Customer", o.cliente), "se borró un cliente que aún usa otra orden")
+    verifica(frappe.db.exists("Item", "MAT-BASE") and frappe.db.count(conf.DOCTYPE_ESTATUS) == estatus
+             and frappe.db.count(conf.DOCTYPE_REGLAS) == reglas, "se tocaron los catálogos")
+    verifica(not frappe.db.exists("Sales Order", so.name) and not frappe.db.exists("Sales Invoice", si.name),
+             "quedó la venta")
+
+
 def valuacion_audatex(pdf):
     from taller.taller.doctype.valuacion_taller.valuacion_taller import leer_pdf
 

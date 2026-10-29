@@ -234,6 +234,24 @@ bench --site <sitio> execute taller.erp.configuracion_empresa.configurar --kwarg
 
 Si falta alguna cuenta, el mensaje lista todas las que hay que elegir. Revísalas con tu contador.
 
+### Borrar los datos de prueba
+
+**Taller > Configuración Taller > Datos de prueba > Borrar datos de prueba del taller**
+(también desde la pantalla de inicio del taller; solo System Manager). Muestra cuántos
+documentos se borrarían, pide escribir `BORRAR` y corre en segundo plano; al terminar
+avisa y deja el resumen en "Último borrado".
+
+Borra todas las órdenes y lo que cuelga de ellas: pagos, facturas, órdenes de venta y
+cotizaciones con `orden_taller`, salidas de material y horas del proyecto de la orden,
+valuaciones, inventarios, vehículos, proyectos y sus fotos. Lo enviado se cancela y se
+eliminan sus asientos. Con la casilla, también los clientes de las órdenes que no tengan
+otros documentos. Conserva artículos, cuentas, usuarios, roles, estatus, reglas y la
+configuración. No se puede deshacer: saca un respaldo antes. Desde la terminal:
+
+```bash
+bench --site <sitio> execute taller.erp.limpieza.borrar --kwargs "{'confirmar': 'BORRAR'}"
+```
+
 ## Agregar reglas de transición
 
 ### Opción 1 — Regla Transicion Taller (recomendada, sin despliegue)
@@ -272,6 +290,7 @@ taller/
 ├── erp/
 │   ├── configuracion_empresa.py  # fase 0: compañía, cuentas, catálogo, costos por hora
 │   ├── costeo.py                 # fase 2: proyecto, timesheets, consumos, margen
+│   ├── limpieza.py               # borrar los datos de prueba del taller
 │   └── documentos.py             # cotización, orden de venta, factura, cobro
 ├── vehiculo/
 │   └── vin.py                    # dígito verificador y prellenado con ultravin

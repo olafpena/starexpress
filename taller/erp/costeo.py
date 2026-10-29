@@ -162,6 +162,8 @@ def al_cambiar_timesheet(doc, method=None):
 def _actualizar_por_proyectos(proyectos):
     from taller.erp.documentos import actualizar_orden
 
+    if frappe.flags.taller_limpieza:  # taller/erp/limpieza.py: la orden también se borra
+        return
     for proyecto in filter(None, proyectos):
         orden = frappe.db.get_value(DOCTYPE, {"proyecto": proyecto})
         if orden:
