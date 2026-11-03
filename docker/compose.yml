@@ -266,17 +266,13 @@ services:
       configurator:
         condition: service_completed_successfully
 
-# Nombres fijos: son los volúmenes que ya tenía el sitio (antes en frappe_docker).
+# Volúmenes del proyecto taller (taller_db-data, taller_sites, ...).
 # No los borres (docker compose down -v) o se pierde la base de datos.
 volumes:
   db-data:
-    name: frappe_docker_db-data
   redis-queue-data:
-    name: frappe_docker_redis-queue-data
   sites:
-    name: frappe_docker_sites
   logs:
-    name: frappe_docker_logs
 
 networks:
   frappe_network:

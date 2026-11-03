@@ -28,7 +28,7 @@ workspaces) queda en este repo: haz commit y push aquí.
 ## Datos
 
 La base de datos y los archivos del sitio están en los volúmenes
-`frappe_docker_db-data` y `frappe_docker_sites` (el nombre viene del repo anterior).
+`taller_db-data` y `taller_sites`.
 `docker compose down` los conserva; **no uses `docker compose down -v`**, que los
 borra. Respaldo:
 
