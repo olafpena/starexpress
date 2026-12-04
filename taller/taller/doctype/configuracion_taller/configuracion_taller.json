@@ -1,7 +1,7 @@
 {
  "actions": [],
  "creation": "2026-10-28 17:00:00.000000",
- "modified": "2026-10-28 20:00:00.000000",
+ "modified": "2026-12-04 13:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -27,6 +27,11 @@
   "cuenta_redondeo",
   "cuenta_caja",
   "cuenta_banco",
+  "seccion_depositos",
+  "cuenta_tarjetas",
+  "cuenta_comisiones",
+  "columna_depositos",
+  "cuenta_iva_acreditable",
   "seccion_resultado",
   "configurado_el",
   "seccion_limpieza",
@@ -106,6 +111,36 @@
    "label": "Banco",
    "options": "Account",
    "reqd": 1
+  },
+  {
+   "fieldname": "seccion_depositos",
+   "fieldtype": "Section Break",
+   "label": "Depósitos y conciliación",
+   "description": "Los cobros con tarjeta entran a la cuenta puente; el Deposito Bancario los pasa al banco con la comisión. Si la cuenta de tarjetas queda vacía, \"Configurar compañía\" la crea junto a la de banco."
+  },
+  {
+   "fieldname": "cuenta_tarjetas",
+   "fieldtype": "Link",
+   "label": "Tarjetas por depositar",
+   "options": "Account"
+  },
+  {
+   "fieldname": "cuenta_comisiones",
+   "fieldtype": "Link",
+   "label": "Comisiones bancarias",
+   "options": "Account",
+   "description": "Gasto de la comisión de la terminal (sin IVA)."
+  },
+  {
+   "fieldname": "columna_depositos",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "cuenta_iva_acreditable",
+   "fieldtype": "Link",
+   "label": "IVA acreditable",
+   "options": "Account",
+   "description": "IVA de la comisión. Vacío: la comisión va completa a Comisiones bancarias."
   },
   {
    "fieldname": "seccion_resultado",

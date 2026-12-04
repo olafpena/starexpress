@@ -15,6 +15,9 @@ CAMPOS_CUENTA = {
     "cuenta_redondeo": "redondeo",
     "cuenta_caja": "caja",
     "cuenta_banco": "banco",
+    "cuenta_tarjetas": "tarjetas",
+    "cuenta_comisiones": "comisiones",
+    "cuenta_iva_acreditable": "iva_acreditable",
 }
 
 
@@ -30,8 +33,10 @@ class ConfiguracionTaller(Document):
         """Corre configuracion_empresa.configurar con la compañía y las cuentas elegidas."""
         frappe.only_for("System Manager")
         self.save()
-        configuracion_empresa.configurar(
+        cuentas = configuracion_empresa.configurar(
             self.company, {clave: self.get(campo) for campo, clave in CAMPOS_CUENTA.items()})
+        if not self.cuenta_tarjetas:
+            self.db_set("cuenta_tarjetas", cuentas.get("tarjetas"))
         self.db_set("configurado_el", now_datetime())
         return _("Compañía {0} configurada para el taller.").format(self.company)
 

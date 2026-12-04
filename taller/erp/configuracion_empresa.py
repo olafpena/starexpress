@@ -26,6 +26,15 @@ CUENTAS_SUGERIDAS = {
     "caja": ("Caja", "CAJA PRINCIPAL"),
     "banco": ("Banco", "BANCO X MXN"),
 }
+# Opcionales: si no se eligen ni existen con el nombre sugerido, configurar() no falla.
+# La de tarjetas se crea (junto a la cuenta de banco); comisiones e IVA solo se piden al
+# registrar un Deposito Bancario con comisión.
+CUENTAS_OPCIONALES = {
+    "tarjetas": ("Tarjetas por depositar", "TARJETAS POR DEPOSITAR"),
+    "comisiones": ("Comisiones bancarias", "COMISIONES BANCARIAS"),
+    "iva_acreditable": ("IVA acreditable", "IVA ACREDITABLE PAGADO"),
+}
+CUENTA_TARJETAS = "tarjetas"
 # Campos de la compañía -> clave de la cuenta
 CUENTAS = {
     "default_receivable_account": "cobrar",
@@ -40,13 +49,31 @@ CUENTA_COSTO = "costo"  # costo de materiales vendidos y consumidos
 CUENTA_CAJA = "caja"
 CUENTA_BANCO = "banco"
 
-# Formas de pago estándar de ERPNext -> cuenta
+# Formas de pago -> cuenta. Las de ERPNext más tarjeta de débito y AMEX (se crean si faltan).
+# CUENTA_CAJA y CUENTA_BANCO están arriba; CUENTA_TARJETAS con las cuentas opcionales.
 FORMAS_PAGO = {
     "Cash": CUENTA_CAJA,
     "Wire Transfer": CUENTA_BANCO,
-    "Credit Card": CUENTA_BANCO,
+    # Las tarjetas entran a la cuenta puente: el banco las deposita después, juntas y sin la
+    # comisión (Deposito Bancario las pasa al banco)
+    "Credit Card": CUENTA_TARJETAS,
+    "Debit Card": CUENTA_TARJETAS,
+    "AMEX": CUENTA_TARJETAS,
     "Cheque": CUENTA_BANCO,
     "Bank Draft": CUENTA_BANCO,
+}
+
+# Cómo suma cada forma de pago en el reporte de cobranza (campo grupo_cobranza de Mode of Payment)
+GRUPO_EFECTIVO, GRUPO_TARJETA, GRUPO_TRANSFERENCIA = "Efectivo", "Tarjeta", "Transferencia y cheque"
+GRUPOS_COBRANZA = [GRUPO_EFECTIVO, GRUPO_TARJETA, GRUPO_TRANSFERENCIA]
+GRUPO_FORMA_PAGO = {
+    "Cash": GRUPO_EFECTIVO,
+    "Credit Card": GRUPO_TARJETA,
+    "Debit Card": GRUPO_TARJETA,
+    "AMEX": GRUPO_TARJETA,
+    "Wire Transfer": GRUPO_TRANSFERENCIA,
+    "Cheque": GRUPO_TRANSFERENCIA,
+    "Bank Draft": GRUPO_TRANSFERENCIA,
 }
 
 CENTRO_COSTO_TALLER = "Taller"
@@ -59,6 +86,9 @@ GRUPO_CLIENTE_DEFAULT = "Particular"
 
 GRUPO_SERVICIOS = "Servicios Taller"
 GRUPO_MATERIALES = "Materiales Taller"
+# Estéticas de agencia: se facturan directo, sin Orden Taller (reporte de cobranza, sección Estéticas)
+GRUPO_ESTETICAS = "Estéticas"
+ARTICULO_ESTETICA = "ESTETICA"
 
 # Catálogo básico: (código, nombre, grupo, unidad, precio sin IVA, inventariable)
 # Los precios son de referencia; ajústalos en la lista de precios.
@@ -71,6 +101,7 @@ ARTICULOS = [
     ("SRV-LAV", "Lavado y detallado", GRUPO_SERVICIOS, "Unit", 250, 0),
     ("SRV-REC", "Recolección / grúa", GRUPO_SERVICIOS, "Unit", 600, 0),
     ("DEDUCIBLE", "Deducible de seguro", GRUPO_SERVICIOS, "Unit", 0, 0),
+    (ARTICULO_ESTETICA, "Estética", GRUPO_ESTETICAS, "Unit", 0, 0),
     ("MAT-PRIMER", "Primer", GRUPO_MATERIALES, "Litre", 380, 1),
     ("MAT-BASE", "Pintura base color", GRUPO_MATERIALES, "Litre", 950, 1),
     ("MAT-BARNIZ", "Barniz transparente", GRUPO_MATERIALES, "Litre", 720, 1),
@@ -140,7 +171,7 @@ def cuentas_sugeridas(company):
     """Cuentas sugeridas que existen en la compañía: clave -> nombre de la cuenta."""
     abbr = frappe.db.get_value("Company", company, "abbr")
     encontradas = {}
-    for clave, (_etiqueta, nombre) in CUENTAS_SUGERIDAS.items():
+    for clave, (_etiqueta, nombre) in {**CUENTAS_SUGERIDAS, **CUENTAS_OPCIONALES}.items():
         nombre_completo = f"{nombre} - {abbr}"
         if frappe.db.exists("Account", {"name": nombre_completo, "company": company}):
             encontradas[clave] = nombre_completo
@@ -152,7 +183,7 @@ def resolver_cuentas(company, cuentas=None):
     solo mensaje con todas las que faltan."""
     elegidas = {**cuentas_sugeridas(company), **{k: v for k, v in (cuentas or {}).items() if v}}
     faltan = [CUENTAS_SUGERIDAS[k][0] for k in CUENTAS_SUGERIDAS if not elegidas.get(k)]
-    ajenas = [v for k, v in elegidas.items() if k in CUENTAS_SUGERIDAS
+    ajenas = [v for k, v in elegidas.items() if (k in CUENTAS_SUGERIDAS or k in CUENTAS_OPCIONALES)
               and frappe.db.get_value("Account", v, "company") != company]
     if faltan or ajenas:
         mensaje = []
@@ -176,6 +207,7 @@ def configurar(company=None, cuentas=None):
         return elegidas[clave]
 
     frappe.db.set_value("Account", cuenta(CUENTA_BANCO), "account_type", "Bank")
+    elegidas[CUENTA_TARJETAS] = elegidas.get(CUENTA_TARJETAS) or crear_cuenta_tarjetas(company, abbr, cuenta(CUENTA_BANCO))
 
     centro_costo = crear_centro_costo(company, abbr)
     almacen = crear_almacen(company, abbr)
@@ -211,7 +243,7 @@ def configurar(company=None, cuentas=None):
     frappe.db.set_single_value("Selling Settings", "territory", TERRITORIO)
     frappe.db.set_single_value("Selling Settings", "selling_price_list", LISTA_PRECIOS)
 
-    for grupo in (GRUPO_SERVICIOS, GRUPO_MATERIALES, GRUPO_CONSUMIBLES):
+    for grupo in (GRUPO_SERVICIOS, GRUPO_MATERIALES, GRUPO_CONSUMIBLES, GRUPO_ESTETICAS):
         if not frappe.db.exists("Item Group", grupo):
             frappe.get_doc({"doctype": "Item Group", "item_group_name": grupo,
                             "parent_item_group": "All Item Groups"}).insert(ignore_permissions=True)
@@ -282,8 +314,11 @@ def crear_almacen(company, abbr):
 
 def asignar_cuenta_forma_pago(forma, company, cuenta):
     if not frappe.db.exists("Mode of Payment", forma):
-        return
+        frappe.get_doc({"doctype": "Mode of Payment", "mode_of_payment": forma,
+                        "type": "Cash" if forma == "Cash" else "Bank"}).insert(ignore_permissions=True)
     mp = frappe.get_doc("Mode of Payment", forma)
+    if not mp.get("grupo_cobranza"):
+        mp.grupo_cobranza = grupo_de_forma_pago(forma, mp.type)
     fila = next((a for a in mp.accounts if a.company == company), None)
     if fila:
         fila.default_account = cuenta
@@ -322,3 +357,28 @@ def crear_articulo(codigo, nombre, grupo, uom, precio, inventariable, company, i
     if precio and not frappe.db.exists("Item Price", {"item_code": codigo, "price_list": LISTA_PRECIOS}):
         frappe.get_doc({"doctype": "Item Price", "item_code": codigo, "price_list": LISTA_PRECIOS,
                         "price_list_rate": precio}).insert(ignore_permissions=True)
+
+
+def grupo_de_forma_pago(forma, tipo=None):
+    """Grupo del reporte de cobranza para una forma de pago sin grupo capturado."""
+    if forma in GRUPO_FORMA_PAGO:
+        return GRUPO_FORMA_PAGO[forma]
+    nombre = (forma or "").lower()
+    if tipo == "Cash" or "efectivo" in nombre:
+        return GRUPO_EFECTIVO
+    if any(p in nombre for p in ("tarjeta", "card", "amex", "american express", "visa", "master")):
+        return GRUPO_TARJETA
+    return GRUPO_TRANSFERENCIA
+
+
+def crear_cuenta_tarjetas(company, abbr, cuenta_banco):
+    """Cuenta puente de los cobros con tarjeta, junto a la cuenta de banco (tipo Bank, para
+    que un Payment Entry la acepte). Deposito Bancario la salda al registrar el depósito."""
+    nombre = f"{CUENTAS_OPCIONALES[CUENTA_TARJETAS][1]} - {abbr}"
+    if not frappe.db.exists("Account", nombre):
+        padre = frappe.db.get_value("Account", cuenta_banco, "parent_account")
+        frappe.get_doc({"doctype": "Account", "account_name": CUENTAS_OPCIONALES[CUENTA_TARJETAS][1],
+                        "company": company, "parent_account": padre, "account_type": "Bank",
+                        "account_currency": frappe.db.get_value("Account", cuenta_banco, "account_currency")}
+                       ).insert(ignore_permissions=True)
+    return nombre

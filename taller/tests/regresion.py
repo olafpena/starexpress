@@ -472,6 +472,360 @@ def agencia_factura_al_cliente():
     verifica(so.customer == agencia and so.project == o.proyecto, f"orden de venta a {so.customer}")
 
 
+def pagar_factura(si, monto=None, **campos):
+    from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+
+    pe = get_payment_entry("Sales Invoice", si)
+    if monto:
+        pe.paid_amount = pe.received_amount = monto
+        pe.references[0].allocated_amount = monto
+    pe.reference_no, pe.reference_date = "REG", nowdate()
+    pe.update(campos)
+    pe.insert()
+    pe.submit()
+    return pe
+
+
+def orden_con_venta(agencia, conceptos):
+    o = orden(tipo_flujo="Agencia", cliente=agencia, conceptos=conceptos)
+    enviar("Sales Order", documentos.crear_ordenes_venta(o.name)[0])
+    o.reload()
+    return o
+
+
+@caso
+def factura_de_varias_ordenes():
+    agencia = cliente("Agencia Masiva", "Agencia")
+    o1 = orden_con_venta(agencia, [{"item_code": "MO-HOJ", "qty": 2}])
+    o2 = orden_con_venta(agencia, [{"item_code": "MO-PINT", "qty": 3}])
+    o3 = orden_con_venta(agencia, [{"item_code": "SRV-LAV", "qty": 1}])
+    pagar(o2, 500)  # anticipo de una de las órdenes
+    otra = orden_con_venta(cliente("Otra Agencia", "Agencia"), [{"item_code": "SRV-LAV", "qty": 1}])
+
+    bloquea(lambda: documentos.facturar_ordenes([o1.name]), "al menos dos")
+    bloquea(lambda: documentos.facturar_ordenes([o1.name, otra.name]), "mismo")
+    sin_venta = orden(tipo_flujo="Agencia", cliente=agencia, conceptos=[{"item_code": "SRV-LAV", "qty": 1}])
+    bloquea(lambda: documentos.facturar_ordenes([o1.name, sin_venta.name]), "orden de venta enviada")
+
+    nombre = documentos.facturar_ordenes(frappe.as_json([o1.name, o2.name, o3.name]))
+    si = frappe.get_doc("Sales Invoice", nombre)
+    verifica(not si.orden_taller and si.ordenes_taller == ", ".join([o1.name, o2.name, o3.name]),
+             f"encabezado {si.orden_taller!r} / {si.ordenes_taller!r}")
+    verifica({i.orden_taller for i in si.items} == {o1.name, o2.name, o3.name}, "renglones sin su orden")
+    verifica(all(i.project == frappe.db.get_value("Orden Taller", i.orden_taller, "proyecto") for i in si.items),
+             "cada renglón debe llevar el proyecto de su orden")
+    verifica(len(si.taxes) == 1, f"impuestos duplicados: {len(si.taxes)} renglones")
+    suma_so = sum(flt(frappe.db.get_value("Sales Order", o.orden_venta, "grand_total")) for o in (o1, o2, o3))
+    verifica(abs(flt(si.grand_total) - suma_so) <= 0.02, f"total {si.grand_total} vs órdenes de venta {suma_so}")
+    verifica(sum(flt(a.allocated_amount) for a in si.advances) == 500, "no tomó el anticipo de la orden 2")
+    bloquea(lambda: documentos.facturar_ordenes([o1.name, o3.name]), "ya tiene la factura")
+    si.submit()
+
+    ordenes = [frappe.get_doc("Orden Taller", o.name) for o in (o1, o2, o3)]
+    verifica(all(o.factura_venta == si.name and o.facturado and o.folio_factura == si.name for o in ordenes),
+             "las órdenes no quedaron ligadas a la factura")
+    verifica(abs(sum(flt(o.monto_total) for o in ordenes) - flt(si.grand_total)) <= 0.03,
+             f"suma de órdenes {[o.monto_total for o in ordenes]} vs factura {si.grand_total}")
+    verifica(abs(flt(ordenes[0].ingresos) - flt(o1.subtotal)) <= 0.01, f"ingresos de la orden 1 {ordenes[0].ingresos}")
+    verifica(flt(ordenes[1].monto_pagado) > flt(ordenes[0].monto_pagado),
+             "el anticipo de la orden 2 debe notarse (se reparte en proporción)")
+    verifica(all(o.estado_cobro == documentos.COBRO_CXC for o in ordenes), f"{[o.estado_cobro for o in ordenes]}")
+
+    pagar_factura(si.name)
+    ordenes = [frappe.get_doc("Orden Taller", o.name) for o in (o1, o2, o3)]
+    verifica(all(o.estado_cobro == documentos.COBRO_COBRADO and flt(o.por_cobrar) == 0 for o in ordenes),
+             f"tras pagar: {[(o.estado_cobro, o.por_cobrar) for o in ordenes]}")
+
+    from taller.erp import limpieza
+    verifica(si.name in dict(limpieza.objetivos([o1.name]))["Sales Invoice"],
+             "la limpieza no encuentra la factura de varias órdenes")
+
+
+@caso
+def factura_de_varias_ordenes_se_cancela():
+    agencia = cliente("Agencia Cancela", "Agencia")
+    o1 = orden_con_venta(agencia, [{"item_code": "MO-HOJ", "qty": 1}])
+    o2 = orden_con_venta(agencia, [{"item_code": "MO-HOJ", "qty": 3}])
+    si = enviar("Sales Invoice", documentos.facturar_ordenes([o1.name, o2.name]))
+    pagar_factura(si.name, flt(si.grand_total) / 2)
+    o1.reload(), o2.reload()
+    verifica(abs(flt(o2.monto_pagado) - 3 * flt(o1.monto_pagado)) <= 0.03,
+             f"el pago parcial se reparte por importe: {o1.monto_pagado} y {o2.monto_pagado}")
+    for pe in frappe.get_all("Payment Entry Reference", {"reference_name": si.name}, pluck="parent"):
+        frappe.get_doc("Payment Entry", pe).cancel()
+    frappe.get_doc("Sales Invoice", si.name).cancel()
+    o1.reload()
+    verifica(not o1.facturado and o1.estado_cobro == documentos.COBRO_CXC
+             and abs(flt(o1.por_cobrar) - flt(frappe.db.get_value("Sales Order", o1.orden_venta, "grand_total"))) <= 0.01,
+             f"tras cancelar: facturado={o1.facturado} {o1.estado_cobro} {o1.por_cobrar}")
+    nueva = documentos.facturar_ordenes([o1.name, o2.name])
+    verifica(frappe.db.exists("Sales Invoice", nueva), "no se pudo volver a facturar tras cancelar")
+
+
+@caso
+def estado_de_cobro():
+    o = orden(conceptos=[{"item_code": "SRV-LAV", "qty": 1}])
+    verifica(o.estado_cobro == documentos.COBRO_SIN_VENTA and not flt(o.por_cobrar), f"nueva: {o.estado_cobro}")
+    so = enviar("Sales Order", documentos.crear_ordenes_venta(o.name)[0])
+    o.reload()
+    verifica(o.estado_cobro == documentos.COBRO_CXC and flt(o.por_cobrar) == flt(so.grand_total),
+             f"con orden de venta: {o.estado_cobro} {o.por_cobrar}")
+    pagar(o, 100)
+    o.reload()
+    verifica(o.estado_cobro == documentos.COBRO_CXC and flt(o.por_cobrar) == flt(so.grand_total - 100, 2),
+             f"con anticipo: {o.estado_cobro} {o.por_cobrar}")
+    pagar(o)
+    o.reload()
+    verifica(o.estado_cobro == documentos.COBRO_COBRADO and flt(o.por_cobrar) == 0, f"pagada: {o.estado_cobro}")
+    o.nota_cobranza = "Pendiente Carmen"
+    o.save()
+    verifica(frappe.db.get_value("Orden Taller", o.name, "nota_cobranza") == "Pendiente Carmen", "nota de cobranza")
+
+    # Aseguradora: por cobrar suma lo de la aseguradora y el deducible
+    a = orden(tipo_flujo="Aseguradora", aseguradora=cliente("Aseguradora CxC", "Aseguradora"), deducible=1160,
+              conceptos=[{"item_code": "MO-HOJ", "qty": 10}])
+    for nombre in documentos.crear_ordenes_venta(a.name):
+        enviar("Sales Order", nombre)
+    a.reload()
+    verifica(flt(a.por_cobrar) == flt(a.monto_total) and flt(a.saldo_pendiente) == 1160,
+             f"aseguradora: por cobrar {a.por_cobrar}, total {a.monto_total}, saldo cliente {a.saldo_pendiente}")
+    pagar(a, deducible=1)
+    a.reload()
+    verifica(a.estado_cobro == documentos.COBRO_CXC and flt(a.saldo_pendiente) == 0,
+             "con el deducible pagado sigue por cobrar lo de la aseguradora")
+
+
+@caso
+def fecha_de_deposito():
+    from frappe.utils import add_days
+
+    o = orden(conceptos=[{"item_code": "SRV-LAV", "qty": 1}])
+    enviar("Sales Order", documentos.crear_ordenes_venta(o.name)[0])
+    meta = frappe.get_meta("Payment Entry").get_field(documentos.CAMPO_DEPOSITO)
+    verifica(meta and meta.allow_on_submit, "falta fecha_deposito (editable tras enviar) en Payment Entry")
+    bloquea(lambda: _pago_con_deposito(o, add_days(nowdate(), -1)), "anterior")
+    pe = pagar(o, 100)
+    verifica(str(documentos.fecha_de_deposito(pe)) == str(pe.posting_date), "sin depósito cuenta la fecha del pago")
+    pe.fecha_deposito = add_days(nowdate(), 3)
+    pe.save()
+    verifica(str(frappe.db.get_value("Payment Entry", pe.name, "fecha_deposito")) == str(add_days(nowdate(), 3)),
+             "no se guardó la fecha de depósito con el pago enviado")
+    pe.reload()
+    pe.fecha_deposito = add_days(nowdate(), -5)
+    bloquea(lambda: pe.save(), "anterior")
+
+
+def _pago_con_deposito(o, fecha):
+    pe = frappe.get_doc(documentos.crear_pago(o.name))
+    pe.reference_no, pe.reference_date = "REG", nowdate()
+    pe.fecha_deposito = fecha
+    pe.insert()
+
+
+@caso
+def formas_de_pago_y_cobro_dividido():
+    from taller.erp.configuracion_empresa import GRUPO_EFECTIVO, GRUPO_TARJETA, GRUPO_TRANSFERENCIA
+
+    grupos = dict(frappe.get_all("Mode of Payment", fields=["name", documentos.CAMPO_GRUPO_COBRANZA], as_list=True))
+    esperado = {"Cash": GRUPO_EFECTIVO, "Credit Card": GRUPO_TARJETA, "Debit Card": GRUPO_TARJETA,
+                "AMEX": GRUPO_TARJETA, "Wire Transfer": GRUPO_TRANSFERENCIA, "Cheque": GRUPO_TRANSFERENCIA}
+    verifica(all(grupos.get(f) == g for f, g in esperado.items()), f"grupos de cobranza: {grupos}")
+
+    o = orden(conceptos=[{"item_code": "MO-HOJ", "qty": 2}])
+    so = enviar("Sales Order", documentos.crear_ordenes_venta(o.name)[0])
+    bloquea(lambda: documentos.crear_pagos_divididos(o.name, [{"forma_pago": "Cash", "monto": flt(so.grand_total) + 1}]),
+            "saldo")
+    pagos = documentos.crear_pagos_divididos(o.name, frappe.as_json([
+        {"forma_pago": "AMEX", "monto": 600, "referencia": "T-1"},
+        {"forma_pago": "Cash", "monto": flt(so.grand_total) - 600, "nota": "resto en efectivo"},
+        {"forma_pago": "Wire Transfer", "monto": 0},
+    ]))
+    verifica(len(pagos) == 2, f"se esperaban 2 pagos ({pagos})")
+    formas = {frappe.db.get_value("Payment Entry", p, "mode_of_payment"): p for p in pagos}
+    verifica(set(formas) == {"AMEX", "Cash"}, f"formas {formas}")
+    verifica(frappe.db.get_value("Payment Entry", formas["Cash"], "nota_cobro") == "resto en efectivo", "nota del cobro")
+    o.reload()
+    verifica(o.estado_cobro == documentos.COBRO_COBRADO, f"tras el cobro dividido: {o.estado_cobro} {o.por_cobrar}")
+
+
+@caso
+def reporte_de_cobranza_mensual():
+    from frappe.utils import add_months, get_first_day, get_last_day, today
+
+    from taller.erp.configuracion_empresa import ARTICULO_ESTETICA, GRUPO_TARJETA, GRUPO_TRANSFERENCIA
+    from taller.taller.report.cobranza_mensual.cobranza_mensual import execute
+
+    filtros = {"company": frappe.defaults.get_global_default("company"),
+               "desde": get_first_day(today()), "hasta": get_last_day(today())}
+
+    def correr_reporte():
+        _columnas, filas, _m, _g, tarjetas = execute(filtros)
+        return filas, {t["label"]: flt(t["value"]) for t in tarjetas}
+
+    _filas, antes = correr_reporte()
+
+    agencia = cliente(f"Agencia Reporte {frappe.generate_hash(length=5)}", "Agencia")
+    a1 = orden_con_venta(agencia, [{"item_code": "MO-HOJ", "qty": 2}])
+    a2 = orden_con_venta(agencia, [{"item_code": "MO-PINT", "qty": 1}])
+    pagada = enviar("Sales Invoice", documentos.facturar_ordenes([a1.name, a2.name]))
+    pagar_factura(pagada.name, mode_of_payment="Wire Transfer")
+    a3 = orden_con_venta(agencia, [{"item_code": "SRV-LAV", "qty": 1}])
+    pendiente = enviar("Sales Invoice", documentos.crear_facturas(a3.name)[0])
+    estetica = frappe.get_doc({"doctype": "Sales Invoice", "customer": agencia, "company": filtros["company"],
+                               "items": [{"item_code": ARTICULO_ESTETICA, "qty": 16, "rate": 1000}]})
+    documentos._agregar_impuestos(estetica, estetica.company)
+    estetica.insert()
+    estetica.submit()
+
+    p1 = orden(conceptos=[{"item_code": "MO-HOJ", "qty": 4}])
+    so1 = enviar("Sales Order", documentos.crear_ordenes_venta(p1.name)[0])
+    documentos.crear_pagos_divididos(p1.name, [{"forma_pago": "Credit Card", "monto": 1000, "referencia": "T"},
+                                               {"forma_pago": "Cash", "monto": 500}])
+    p2 = orden(conceptos=[{"item_code": "SRV-LAV", "qty": 1}], nota_cobranza="Pendiente Carmen")
+    so2 = enviar("Sales Order", documentos.crear_ordenes_venta(p2.name)[0])
+    # Pago del mes pasado depositado en este mes: va aparte
+    p3 = orden(conceptos=[{"item_code": "SRV-LAV", "qty": 1}])
+    enviar("Sales Order", documentos.crear_ordenes_venta(p3.name)[0])
+    anterior = pagar(p3, 100)
+    frappe.db.set_value("Payment Entry", anterior.name, {"posting_date": add_months(today(), -1),
+                                                         "fecha_deposito": today(), "mode_of_payment": "Cash"})
+
+    filas, despues = correr_reporte()
+    delta = lambda clave: flt(despues[clave] - antes[clave], 2)
+    cobrado = flt(pagada.grand_total) + 1500
+    verifica(delta("Cobrado del periodo") == flt(cobrado, 2), f"cobrado {delta('Cobrado del periodo')} vs {cobrado}")
+    verifica(delta("Tarjeta") == 1000 and delta("Efectivo") == 500
+             and delta("Transferencia y cheque") == flt(pagada.grand_total, 2),
+             f"por forma: tarjeta {delta('Tarjeta')}, efectivo {delta('Efectivo')}, transferencia {delta('Transferencia y cheque')}")
+    por_cobrar = flt(pendiente.grand_total) + flt(estetica.grand_total) + flt(so1.grand_total) - 1500 \
+        + flt(so2.grand_total) + flt(frappe.db.get_value("Orden Taller", p3.name, "por_cobrar"))
+    verifica(abs(delta("Total por cobrar") - por_cobrar) <= 0.02, f"por cobrar {delta('Total por cobrar')} vs {por_cobrar}")
+
+    texto = lambda f: " | ".join(str(f.get(c) or "") for c in ("documento", "os", "cliente", "forma", "observacion", "estatus"))
+    renglones = [texto(f) for f in filas]
+    nombre_agencia = frappe.db.get_value("Customer", agencia, "customer_name")
+    busca = lambda *partes: [r for r in renglones if all(p in r for p in partes)]
+    verifica(busca(pagada.name, a1.name, a2.name, "Wire Transfer"), "la factura de agencia pagada no aparece con sus O.S.")
+    verifica(busca(pendiente.name, a3.name, "C X C"), "la factura de agencia pendiente no aparece como C X C")
+    verifica(busca(estetica.name, "16 estéticas", "C X C"), "las estéticas no aparecen")
+    verifica(busca(p1.name, "Credit Card", "Cash"), f"el cobro dividido no se juntó en un renglón: {busca(p1.name)}")
+    verifica(busca(p2.name, "Sin pago registrado", "Pendiente Carmen", "C X C"), f"particular por cobrar: {busca(p2.name)}")
+    seccion_anteriores = renglones.index(next(r for r in renglones if "periodos anteriores depositados" in r))
+    verifica(any(anterior.name in r for r in renglones[seccion_anteriores:seccion_anteriores + 50]),
+             "el pago del mes pasado no aparece en pagos anteriores")
+    verifica(busca(f"Total por cobrar {nombre_agencia} (incluye estéticas)"), "falta el total por cobrar de la agencia")
+    total_agencia = next(f for f in filas if f.get("documento") == f"Total por cobrar {nombre_agencia} (incluye estéticas)")
+    verifica(abs(flt(total_agencia["importe"]) - flt(pendiente.grand_total) - flt(estetica.grand_total)) <= 0.01,
+             f"por cobrar de la agencia {total_agencia['importe']}")
+
+
+def cuenta_de_prueba(root_type, **filtros):
+    company = frappe.defaults.get_global_default("company")
+    return frappe.db.get_value("Account", {"company": company, "root_type": root_type, "is_group": 0, **filtros})
+
+
+def deposito(tipo, pagos, monto, **campos):
+    d = frappe.get_doc({"doctype": "Deposito Bancario", "tipo": tipo, "fecha": nowdate(),
+                        "company": frappe.defaults.get_global_default("company"), "referencia": "REG-DEP",
+                        "monto_depositado": monto, "pagos": [{"pago": p} for p in pagos], **campos})
+    d.insert()
+    return d
+
+
+@caso
+def cuentas_de_cobro_y_deposito_de_tarjetas():
+    from taller.erp import conciliacion
+
+    company = frappe.defaults.get_global_default("company")
+    cuentas = {f: conciliacion._cuenta_de_forma(f, company) for f in ("Cash", "Credit Card", "Debit Card", "AMEX", "Wire Transfer")}
+    puente = cuentas["Credit Card"]
+    verifica(puente and "TARJETAS POR DEPOSITAR" in puente and cuentas["AMEX"] == puente == cuentas["Debit Card"],
+             f"las tarjetas deben ir a la cuenta puente: {cuentas}")
+    verifica(frappe.db.get_value("Account", puente, "account_type") == "Bank", "la cuenta puente debe ser tipo Bank")
+    verifica(cuentas["Wire Transfer"] != puente and cuentas["Cash"] not in (puente, cuentas["Wire Transfer"]),
+             f"transferencia a banco y efectivo a caja: {cuentas}")
+
+    o = orden(conceptos=[{"item_code": "MO-HOJ", "qty": 4}])
+    enviar("Sales Order", documentos.crear_ordenes_venta(o.name)[0])
+    amex, credito = documentos.crear_pagos_divididos(o.name, [
+        {"forma_pago": "AMEX", "monto": 1000, "referencia": "A1"},
+        {"forma_pago": "Credit Card", "monto": 500, "referencia": "C1"}])
+    verifica(frappe.db.get_value("Payment Entry", amex, "paid_to") == puente, "el cobro AMEX no entró a la puente")
+    pendientes = [p.pago for p in conciliacion.cobros_pendientes(company, puente, nowdate())]
+    verifica({amex, credito} <= set(pendientes), f"cobros pendientes {pendientes}")
+
+    comisiones = cuenta_de_prueba("Expense")
+    iva = frappe.db.get_value("Sales Taxes and Charges", {"parenttype": "Sales Taxes and Charges Template",
+                                                          "parent": documentos.plantilla_impuestos(company)}, "account_head")
+    bloquea(lambda: deposito("Tarjetas", [amex, credito], 1600, cuenta_comisiones=comisiones), "mayor")
+    d = deposito("Tarjetas", [amex, credito], 1450, cuenta_comisiones=comisiones, cuenta_iva=iva)
+    verifica(d.cuenta_origen == puente and flt(d.total_pagos) == 1500 and flt(d.comision) == 50
+             and flt(d.iva_comision) == 6.9 and flt(d.comision_neta) == 43.1,
+             f"montos {d.cuenta_origen} {d.total_pagos} {d.comision} {d.iva_comision} {d.comision_neta}")
+    d.submit()
+    asiento = {f.account: flt(f.debit) - flt(f.credit) for f in frappe.get_all(
+        "GL Entry", filters={"voucher_no": d.journal_entry, "is_cancelled": 0}, fields=["account", "debit", "credit"])}
+    verifica(asiento.get(d.cuenta_banco) == 1450 and asiento.get(comisiones) == 43.1 and asiento.get(iva) == 6.9
+             and asiento.get(puente) == -1500, f"asiento del depósito {asiento}")
+    for p in (amex, credito):
+        verifica(str(frappe.db.get_value("Payment Entry", p, "fecha_deposito")) == nowdate()
+                 and frappe.db.get_value("Payment Entry", p, "deposito_bancario") == d.name, f"{p} sin fecha de depósito")
+    bloquea(lambda: deposito("Tarjetas", [amex], 1000), "ya está en el depósito")
+    d.cancel()
+    verifica(frappe.db.get_value("Journal Entry", d.journal_entry, "docstatus") == 2, "no se canceló el asiento")
+    verifica(not frappe.db.get_value("Payment Entry", amex, "fecha_deposito")
+             and not frappe.db.get_value("Payment Entry", amex, "deposito_bancario"), "al cancelar se limpian los cobros")
+
+
+@caso
+def deposito_de_efectivo_y_conciliacion_bancaria():
+    from erpnext.accounts.doctype.bank_reconciliation_tool.bank_reconciliation_tool import reconcile_vouchers
+    from erpnext.accounts.doctype.bank_transaction.bank_transaction import unreconcile_transaction
+
+    company = frappe.defaults.get_global_default("company")
+    o = orden(conceptos=[{"item_code": "MO-HOJ", "qty": 4}])
+    enviar("Sales Order", documentos.crear_ordenes_venta(o.name)[0])
+    efectivo, transferencia = documentos.crear_pagos_divididos(o.name, [
+        {"forma_pago": "Cash", "monto": 500}, {"forma_pago": "Wire Transfer", "monto": 700, "referencia": "SPEI-1"}])
+
+    bloquea(lambda: deposito("Efectivo", [efectivo], 499), "igual")
+    d = deposito("Efectivo", [efectivo], 500)
+    d.submit()
+    banco = d.cuenta_banco
+    verifica(d.cuenta_origen == frappe.db.get_value("Payment Entry", efectivo, "paid_to"), "el origen debe ser la caja")
+
+    # Cuenta bancaria de ERPNext y estado de cuenta con dos movimientos: el SPEI y el depósito
+    if not frappe.db.exists("Bank", "REG Banco"):
+        frappe.get_doc({"doctype": "Bank", "bank_name": "REG Banco"}).insert()
+    cuenta_bancaria = frappe.get_doc({"doctype": "Bank Account", "account_name": "REG Cuenta", "bank": "REG Banco",
+                                      "account": banco, "is_company_account": 1, "company": company}).insert()
+    movimiento = lambda monto, ref: frappe.get_doc({
+        "doctype": "Bank Transaction", "date": nowdate(), "bank_account": cuenta_bancaria.name, "company": company,
+        "deposit": monto, "reference_number": ref, "description": ref,
+        "currency": frappe.get_cached_value("Company", company, "default_currency")}).insert().submit() or None
+    movimiento(700, "SPEI-1")
+    movimiento(500, "DEP-EFECTIVO")
+    bt_spei = frappe.db.get_value("Bank Transaction", {"bank_account": cuenta_bancaria.name, "reference_number": "SPEI-1"})
+    bt_dep = frappe.db.get_value("Bank Transaction", {"bank_account": cuenta_bancaria.name, "reference_number": "DEP-EFECTIVO"})
+
+    reconcile_vouchers(bt_spei, frappe.as_json([{"payment_doctype": "Payment Entry", "payment_name": transferencia, "amount": 700}]))
+    pe = frappe.db.get_value("Payment Entry", transferencia, ["clearance_date", "fecha_deposito", "deposito_por_conciliacion"], as_dict=True)
+    verifica(pe.clearance_date and str(pe.fecha_deposito) == str(pe.clearance_date) and pe.deposito_por_conciliacion,
+             f"al conciliar la transferencia: {pe}")
+    unreconcile_transaction(bt_spei)
+    verifica(not frappe.db.get_value("Payment Entry", transferencia, "fecha_deposito"), "al deshacer la conciliación se limpia")
+
+    reconcile_vouchers(bt_dep, frappe.as_json([{"payment_doctype": "Journal Entry", "payment_name": d.journal_entry, "amount": 500}]))
+    verifica(frappe.db.get_value("Deposito Bancario", d.name, "fecha_conciliacion"), "el depósito no quedó conciliado")
+    bloquea(lambda: frappe.get_doc("Deposito Bancario", d.name).cancel(), "conciliado")
+
+    # Una fecha capturada a mano no la pisa la conciliación
+    manual = frappe.get_doc("Payment Entry", transferencia)
+    manual.fecha_deposito = nowdate()
+    manual.save()
+    verifica(not frappe.db.get_value("Payment Entry", transferencia, "deposito_por_conciliacion"), "captura manual")
+
+
 @caso
 def costeo_y_reporte():
     recibir_inventario("CONS-LIJA", 20, 12)
@@ -978,6 +1332,19 @@ def borrar_archivos_huerfanos(antes):
         os.remove(frappe.get_site_path(*carpeta, nombre))
         borrados += 1
     return borrados
+
+
+def uno(nombre):
+    """Corre un solo caso con traceback completo (para depurar)."""
+    global ALMACEN
+    frappe.set_user("Administrator")
+    from taller.erp.configuracion_empresa import almacen_predeterminado
+    ALMACEN = almacen_predeterminado()
+    try:
+        globals()[nombre]()
+        print("OK")
+    finally:
+        frappe.db.rollback()
 
 
 def correr(pdf=None):

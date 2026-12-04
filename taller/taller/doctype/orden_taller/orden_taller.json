@@ -63,6 +63,9 @@
   "anticipo",
   "monto_pagado",
   "saldo_pendiente",
+  "estado_cobro",
+  "por_cobrar",
+  "nota_cobranza",
   "sec_costeo",
   "ingresos",
   "costo_materiales",
@@ -409,6 +412,33 @@
    "read_only": 1
   },
   {
+   "allow_on_submit": 1,
+   "fieldname": "estado_cobro",
+   "fieldtype": "Select",
+   "label": "Estado de cobro",
+   "options": "\nSin venta\nC X C\nCobrado",
+   "no_copy": 1,
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "C X C: tiene saldo por cobrar (cuentas por cobrar). Se calcula con las órdenes de venta, facturas y pagos."
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "por_cobrar",
+   "fieldtype": "Currency",
+   "label": "Por cobrar (total)",
+   "no_copy": 1,
+   "read_only": 1,
+   "description": "Lo que falta cobrar de toda la orden: cliente y, en Aseguradora, también la aseguradora."
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "nota_cobranza",
+   "fieldtype": "Small Text",
+   "label": "Nota de cobranza",
+   "no_copy": 1
+  },
+  {
    "fieldname": "sec_costeo",
    "fieldtype": "Section Break",
    "label": "Costeo",
@@ -727,7 +757,7 @@
  ],
  "is_submittable": 1,
  "links": [],
- "modified": "2026-10-27 23:40:00.000000",
+ "modified": "2026-12-04 11:00:00.000000",
  "modified_by": "Administrator",
  "module": "Taller",
  "name": "Orden Taller",

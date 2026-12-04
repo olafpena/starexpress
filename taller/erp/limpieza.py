@@ -36,7 +36,10 @@ def objetivos(ordenes=None, clientes=False):
     ligados = {"orden_taller": ["in", ordenes]}
 
     so = frappe.get_all("Sales Order", ligados, pluck="name")
-    si = frappe.get_all("Sales Invoice", ligados, pluck="name")
+    # Las facturas de varias órdenes llevan la orden en cada renglón, no en el encabezado
+    si = sorted({*frappe.get_all("Sales Invoice", ligados, pluck="name"),
+                 *frappe.get_all("Sales Invoice Item", {"orden_taller": ["in", ordenes],
+                                                         "parenttype": "Sales Invoice"}, pluck="parent")})
     pagos = frappe.get_all("Payment Entry Reference", {"reference_name": ["in", so + si or ["-"]]},
                            pluck="parent", distinct=True)
     hojas = {*frappe.get_all("Timesheet", {"parent_project": ["in", proyectos]}, pluck="name"),

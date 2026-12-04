@@ -1,0 +1,82 @@
+{
+ "actions": [],
+ "creation": "2026-12-04 13:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "istable": 1,
+ "editable_grid": 1,
+ "module": "Taller",
+ "name": "Pago Deposito Bancario",
+ "modified": "2026-12-04 13:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "field_order": [
+  "pago",
+  "fecha",
+  "forma_pago",
+  "cliente",
+  "referencia",
+  "monto"
+ ],
+ "fields": [
+  {
+   "fieldname": "pago",
+   "fieldtype": "Link",
+   "label": "Pago",
+   "options": "Payment Entry",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "fecha",
+   "fieldtype": "Date",
+   "label": "Fecha del cobro",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "fetch_from": "pago.posting_date"
+  },
+  {
+   "fieldname": "forma_pago",
+   "fieldtype": "Link",
+   "label": "Forma de pago",
+   "options": "Mode of Payment",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2,
+   "fetch_from": "pago.mode_of_payment"
+  },
+  {
+   "fieldname": "cliente",
+   "fieldtype": "Data",
+   "label": "Cliente",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2,
+   "fetch_from": "pago.party_name"
+  },
+  {
+   "fieldname": "referencia",
+   "fieldtype": "Data",
+   "label": "Referencia",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "fetch_from": "pago.reference_no"
+  },
+  {
+   "fieldname": "monto",
+   "fieldtype": "Currency",
+   "label": "Monto",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2,
+   "fetch_from": "pago.paid_amount"
+  }
+ ],
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

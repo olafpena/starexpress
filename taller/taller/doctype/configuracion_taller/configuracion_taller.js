@@ -3,6 +3,7 @@
 const CAMPOS_CUENTA = [
 	"cuenta_por_cobrar", "cuenta_por_pagar", "cuenta_ingreso_materiales", "cuenta_ingreso_servicios",
 	"cuenta_costo", "cuenta_redondeo", "cuenta_caja", "cuenta_banco",
+	"cuenta_tarjetas", "cuenta_comisiones", "cuenta_iva_acreditable",
 ];
 
 frappe.ui.form.on("Configuracion Taller", {

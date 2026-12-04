@@ -143,6 +143,9 @@ frappe.ui.form.on("Orden Taller", {
 		if (doc.orden_venta_deducible) {
 			frm.add_custom_button(__("Cobro deducible"), () => crear_pago(frm, 1), crear);
 		}
+		if (doc.orden_venta) {
+			frm.add_custom_button(__("Cobro dividido"), () => cobro_dividido(frm), crear);
+		}
 		if (doc.valuacion) {
 			frm.add_custom_button(__("Valuación"), () => frappe.set_route("Form", "Valuacion Taller", doc.valuacion), __("Ver"));
 		}
@@ -164,6 +167,11 @@ frappe.ui.form.on("Orden Taller", {
 				() => frappe.set_route("List", "Timesheet", { parent_project: doc.proyecto }),
 				__("Ver")
 			);
+		}
+		if (doc.estado_cobro === "C X C") {
+			frm.dashboard.add_indicator(__("C X C: {0}", [format_currency(doc.por_cobrar)]), "orange");
+		} else if (doc.estado_cobro === "Cobrado") {
+			frm.dashboard.add_indicator(__("Cobrado"), "green");
 		}
 		if (doc.costo_total || doc.ingresos) {
 			frm.dashboard.add_indicator(
@@ -217,6 +225,52 @@ function crear_documentos(frm, metodo) {
 			},
 		});
 	frm.is_dirty() ? frm.save().then(continuar) : continuar();
+}
+
+// Un cobro con varias formas de pago (tarjeta + efectivo...): un pago enviado por cada una
+function cobro_dividido(frm) {
+	const aseguradora = frm.doc.tipo_flujo === "Aseguradora" && frm.doc.orden_venta_deducible;
+	const d = new frappe.ui.Dialog({
+		title: __("Cobro dividido"),
+		size: "large",
+		fields: [
+			{
+				fieldname: "deducible",
+				fieldtype: "Check",
+				label: __("Es el cobro del deducible (al cliente)"),
+				hidden: aseguradora ? 0 : 1,
+			},
+			{
+				fieldname: "pagos",
+				fieldtype: "Table",
+				label: __("Formas de pago"),
+				in_place_edit: true,
+				reqd: 1,
+				data: [{}, {}],
+				fields: [
+					{ fieldname: "forma_pago", fieldtype: "Link", options: "Mode of Payment", label: __("Forma de pago"), in_list_view: 1, reqd: 1 },
+					{ fieldname: "monto", fieldtype: "Currency", label: __("Monto"), in_list_view: 1, reqd: 1 },
+					{ fieldname: "referencia", fieldtype: "Data", label: __("Referencia"), in_list_view: 1 },
+					{ fieldname: "fecha_deposito", fieldtype: "Date", label: __("Fecha de depósito"), in_list_view: 1 },
+					{ fieldname: "nota", fieldtype: "Data", label: __("Nota"), in_list_view: 1 },
+				],
+			},
+		],
+		primary_action_label: __("Registrar pagos"),
+		primary_action(valores) {
+			frappe.call({
+				method: `${METODOS}.crear_pagos_divididos`,
+				args: { orden: frm.doc.name, pagos: valores.pagos || [], deducible: valores.deducible ? 1 : 0 },
+				freeze: true,
+				callback(r) {
+					d.hide();
+					frm.reload_doc();
+					frappe.show_alert({ message: __("Pagos registrados: {0}", [(r.message || []).join(", ")]), indicator: "green" });
+				},
+			});
+		},
+	});
+	d.show();
 }
 
 function crear_pago(frm, deducible) {

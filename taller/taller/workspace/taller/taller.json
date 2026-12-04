@@ -64,7 +64,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Ventas",
-   "link_count": 3,
+   "link_count": 8,
    "onboard": 0,
    "type": "Card Break"
   },
@@ -95,6 +95,56 @@
    "link_count": 0,
    "link_to": "Sales Invoice",
    "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Pago",
+   "link_count": 0,
+   "link_to": "Payment Entry",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Depósito bancario",
+   "link_count": 0,
+   "link_to": "Deposito Bancario",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Conciliación bancaria",
+   "link_count": 0,
+   "link_to": "Bank Reconciliation Tool",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Cobranza mensual",
+   "link_count": 0,
+   "link_to": "Cobranza Mensual",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Rentabilidad por orden",
+   "link_count": 0,
+   "link_to": "Rentabilidad Orden Taller",
+   "link_type": "Report",
    "onboard": 0,
    "type": "Link"
   },
@@ -167,7 +217,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-10-28 20:00:00.000000",
+ "modified": "2026-12-04 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Taller",
  "name": "Taller",

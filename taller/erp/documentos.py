@@ -12,17 +12,39 @@ Quién paga según el tipo de flujo:
 
 Todos los documentos llevan el campo `orden_taller`. Al enviarlos, cancelarlos o
 borrarlos (y al enviar o cancelar un pago) se recalculan los montos de la orden.
+
+Factura de varias órdenes (agencias): `facturar_ordenes` junta en una sola factura
+las órdenes de venta de varias órdenes del mismo cliente. Cada renglón de la factura
+lleva su `orden_taller`; el encabezado queda vacío y `ordenes_taller` lista las
+órdenes. A cada orden le toca la parte de la factura de sus renglones (importe neto),
+y los pagos de la factura se reparten en la misma proporción.
+
+Estado de cobro de la orden (`estado_cobro`), con `por_cobrar` = total - cobrado de
+todas sus órdenes de venta y facturas (aseguradora y cliente):
+
+    Sin venta   aún no tiene orden de venta ni factura enviadas
+    C X C       tiene saldo por cobrar (con o sin anticipos)
+    Cobrado     todo pagado
+
+Pagos: `fecha_deposito` en el Payment Entry (se puede capturar después de enviarlo);
+si está vacía cuenta la fecha de conciliación bancaria o, si no, la del pago.
 """
 
 import frappe
 from frappe import _
 from frappe.utils import flt, getdate, nowdate
 
-from taller.erp.configuracion_empresa import ARTICULO_DEDUCIBLE, almacen_predeterminado
+from taller.erp.configuracion_empresa import ARTICULO_DEDUCIBLE, GRUPOS_COBRANZA, almacen_predeterminado
 
 DOCTYPE = "Orden Taller"
 CAMPO_ORDEN = "orden_taller"
+CAMPO_ORDENES = "ordenes_taller"
+CAMPO_DEPOSITO = "fecha_deposito"
+CAMPO_NOTA_PAGO = "nota_cobro"
+CAMPO_GRUPO_COBRANZA = "grupo_cobranza"
 ASEGURADORA = "Aseguradora"
+
+COBRO_SIN_VENTA, COBRO_CXC, COBRO_COBRADO = "Sin venta", "C X C", "Cobrado"
 
 # (orden de venta, factura) de cada pagador de la orden
 PAGADORES = [("orden_venta", "factura_venta"), ("orden_venta_deducible", "factura_deducible")]
@@ -36,7 +58,30 @@ CAMPOS_PERSONALIZADOS = {
                      "in_standard_filter": 1}],
     "Sales Invoice": [{"fieldname": CAMPO_ORDEN, "label": "Orden Taller", "fieldtype": "Link",
                        "options": DOCTYPE, "insert_after": "customer", "read_only": 1,
-                       "in_standard_filter": 1}],
+                       "in_standard_filter": 1},
+                      {"fieldname": CAMPO_ORDENES, "label": "Órdenes de taller", "fieldtype": "Small Text",
+                       "insert_after": CAMPO_ORDEN, "read_only": 1, "no_copy": 1,
+                       "description": "Órdenes que cubre la factura (cada renglón lleva la suya)."}],
+    "Sales Invoice Item": [{"fieldname": CAMPO_ORDEN, "label": "Orden Taller", "fieldtype": "Link",
+                            "options": DOCTYPE, "insert_after": "sales_order", "read_only": 1}],
+    "Payment Entry": [{"fieldname": CAMPO_DEPOSITO, "label": "Fecha de depósito", "fieldtype": "Date",
+                       "insert_after": "reference_date", "allow_on_submit": 1, "no_copy": 1,
+                       "in_standard_filter": 1,
+                       "description": "Cuándo llegó el dinero al banco. Se puede capturar con el pago ya enviado."},
+                      {"fieldname": CAMPO_NOTA_PAGO, "label": "Nota del cobro", "fieldtype": "Small Text",
+                       "insert_after": CAMPO_DEPOSITO, "allow_on_submit": 1, "no_copy": 1,
+                       "description": "Aparece en el reporte de cobranza (p. ej. \"Anticipo faros\")."},
+                      {"fieldname": "deposito_bancario", "label": "Depósito bancario", "fieldtype": "Link",
+                       "options": "Deposito Bancario", "insert_after": CAMPO_NOTA_PAGO, "read_only": 1,
+                       "allow_on_submit": 1, "no_copy": 1,
+                       "description": "Depósito que pasó este cobro (tarjeta o efectivo) al banco."},
+                      {"fieldname": "deposito_por_conciliacion", "label": "Fecha de depósito por conciliación",
+                       "fieldtype": "Check", "insert_after": "deposito_bancario", "read_only": 1, "hidden": 1,
+                       "allow_on_submit": 1, "no_copy": 1}],
+    "Mode of Payment": [{"fieldname": CAMPO_GRUPO_COBRANZA, "label": "Grupo en el reporte de cobranza",
+                         "fieldtype": "Select", "options": "\n" + "\n".join(GRUPOS_COBRANZA),
+                         "insert_after": "type", "in_list_view": 1,
+                         "description": "Cómo suma esta forma de pago en el resumen del reporte de cobranza."}],
 }
 
 
@@ -126,11 +171,13 @@ def calcular_montos(doc):
         si = _enviado("Sales Invoice", doc.get(campo_si),
                       ["grand_total", "outstanding_amount", "posting_date", "base_net_total"])
         if si:
+            # En una factura de varias órdenes, solo la parte de esta orden
+            parte = proporcion_de_la_orden(doc.get(campo_si), doc.name)
             facturas.append((doc.get(campo_si), si.posting_date))
-            ingresos += flt(si.base_net_total)
-            total += flt(si.grand_total)
-            pagado += flt(si.grand_total) - flt(si.outstanding_amount)
-            saldos[campo_so] = flt(si.outstanding_amount)
+            ingresos += flt(si.base_net_total) * parte
+            total += flt(si.grand_total) * parte
+            pagado += (flt(si.grand_total) - flt(si.outstanding_amount)) * parte
+            saldos[campo_so] = flt(si.outstanding_amount) * parte
         elif so:
             total += flt(so.grand_total)
             pagado += flt(so.advance_paid)
@@ -142,10 +189,17 @@ def calcular_montos(doc):
         esperado = flt(doc.subtotal) * (1 + tasa_impuestos(doc.company))
         saldo = saldos.get("orden_venta", esperado)
 
-    doc.monto_total = total
-    doc.monto_pagado = pagado
-    doc.ingresos = ingresos
+    doc.monto_total = flt(total, 2)
+    doc.monto_pagado = flt(pagado, 2)
+    doc.ingresos = flt(ingresos, 2)
     doc.saldo_pendiente = flt(saldo, 2)
+    doc.por_cobrar = max(flt(total - pagado, 2), 0)
+    if not doc.monto_total:
+        doc.estado_cobro = COBRO_SIN_VENTA
+    elif doc.por_cobrar >= 0.01:
+        doc.estado_cobro = COBRO_CXC
+    else:
+        doc.estado_cobro = COBRO_COBRADO
 
     requeridas = [campo_si for campo_so, campo_si in PAGADORES if _vigente("Sales Order", doc.get(campo_so))]
     doc.facturado = int(bool(requeridas) and all(
@@ -156,8 +210,21 @@ def calcular_montos(doc):
         doc.presupuesto_aprobado = 1
 
 
-CAMPOS_MONTOS = ["monto_total", "monto_pagado", "saldo_pendiente", "facturado",
-                 "folio_factura", "fecha_factura", "presupuesto_aprobado", "ingresos"]
+def proporcion_de_la_orden(factura, orden):
+    """Parte de la factura que le toca a la orden: el importe neto de sus renglones entre el
+    de toda la factura. 1 si la factura es solo de esa orden (o sus renglones no dicen de cuál)."""
+    renglones = frappe.get_all("Sales Invoice Item", filters={"parent": factura, "parenttype": "Sales Invoice"},
+                               fields=[CAMPO_ORDEN, "net_amount"])
+    if not any(r.get(CAMPO_ORDEN) and r.get(CAMPO_ORDEN) != orden for r in renglones):
+        return 1
+    neto = sum(flt(r.net_amount) for r in renglones)
+    if not neto:
+        return 0
+    return sum(flt(r.net_amount) for r in renglones if r.get(CAMPO_ORDEN) == orden) / neto
+
+
+CAMPOS_MONTOS = ["monto_total", "monto_pagado", "saldo_pendiente", "facturado", "por_cobrar",
+                 "estado_cobro", "folio_factura", "fecha_factura", "presupuesto_aprobado", "ingresos"]
 
 
 def actualizar_orden(nombre):
@@ -318,40 +385,196 @@ def crear_facturas(orden):
 
 
 @frappe.whitelist()
+def facturar_ordenes(ordenes):
+    """Una sola factura (borrador) con las órdenes de venta de varias órdenes del mismo
+    cliente, como factura una agencia sus O.S. del periodo. Regresa el nombre de la factura."""
+    from erpnext.selling.doctype.sales_order.sales_order import make_sales_invoice
+
+    nombres = list(dict.fromkeys(frappe.parse_json(ordenes) if isinstance(ordenes, str) else ordenes or []))
+    if len(nombres) < 2:
+        frappe.throw(_("Elige al menos dos órdenes para facturarlas juntas."))
+    docs = [_orden(n) for n in nombres]
+
+    for doc in docs:
+        if doc.docstatus == 2:
+            frappe.throw(_("La orden {0} está cancelada.").format(doc.name))
+        if _vigente("Sales Invoice", doc.factura_venta):
+            frappe.throw(_("La orden {0} ya tiene la factura {1}.").format(doc.name, doc.factura_venta))
+        if not _enviado("Sales Order", doc.orden_venta, []):
+            frappe.throw(_("La orden {0} no tiene su orden de venta enviada.").format(doc.name))
+        if flt(frappe.db.get_value("Sales Order", doc.orden_venta, "discount_amount")):
+            frappe.throw(_("La orden de venta de {0} tiene descuento (deducible): factúrala sola.").format(doc.name))
+    for valores, mensaje in (({d.company for d in docs}, _("Las órdenes deben ser de la misma compañía: {0}.")),
+                             ({pagador(d) for d in docs}, _("Las órdenes deben ser del mismo cliente: {0}."))):
+        if len(valores) > 1:
+            frappe.throw(mensaje.format(", ".join(sorted(filter(None, valores))) or "-"))
+
+    si = None
+    for doc in docs:
+        si = make_sales_invoice(doc.orden_venta, target_doc=si)
+    orden_de = {d.orden_venta: d for d in docs}
+    for item in si.items:
+        doc = orden_de.get(item.sales_order)
+        if doc:
+            item.set(CAMPO_ORDEN, doc.name)
+            item.project = doc.proyecto
+    si.set(CAMPO_ORDEN, None)
+    si.project = None
+    si.posting_date = nowdate()
+    # Los impuestos se vuelven a tomar de la plantilla: cada orden de venta mapeada trae los suyos
+    _agregar_impuestos(si, si.company)
+    si.allocate_advances_automatically = 1
+    if any(frappe.get_cached_value("Item", i.item_code, "is_stock_item") for i in si.items):
+        si.update_stock = 1
+    si.insert()
+    for doc in docs:
+        doc.db_set("factura_venta", si.name)
+    return si.name
+
+
+@frappe.whitelist()
 def crear_pago(orden, deducible=0):
     from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 
     doc = _orden(orden)
-    campo_so, campo_si = PAGADORES[1] if int(deducible) else PAGADORES[0]
-    if _enviado("Sales Invoice", doc.get(campo_si), []):
-        referencia = ("Sales Invoice", doc.get(campo_si))
-    elif _enviado("Sales Order", doc.get(campo_so), []):
-        referencia = ("Sales Order", doc.get(campo_so))
-    else:
-        frappe.throw(_("Envía primero la orden de venta para registrar el pago."))
-    pe = get_payment_entry(*referencia)
+    pe = get_payment_entry(*_referencia_de_cobro(doc, deducible))
     pe.project = doc.proyecto
     return pe
+
+
+@frappe.whitelist()
+def crear_pagos_divididos(orden, pagos, deducible=0):
+    """Un cobro con varias formas de pago (p. ej. tarjeta $20,000 y efectivo $32,000): un
+    Payment Entry enviado por forma de pago, todos contra el mismo documento de la orden.
+    `pagos`: [{forma_pago, monto, referencia, fecha_deposito, nota}]."""
+    from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+    from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_bank_cash_account
+
+    doc = _orden(orden)
+    pagos = frappe.parse_json(pagos) if isinstance(pagos, str) else pagos
+    pagos = [p for p in pagos or [] if flt(p.get("monto")) > 0]
+    if not pagos:
+        frappe.throw(_("Captura al menos un monto."))
+    referencia = _referencia_de_cobro(doc, deducible)
+    saldo = flt(frappe.db.get_value(*referencia, "outstanding_amount")) if referencia[0] == "Sales Invoice" else (
+        flt(frappe.db.get_value(*referencia, "grand_total")) - flt(frappe.db.get_value(*referencia, "advance_paid")))
+    total = sum(flt(p.get("monto")) for p in pagos)
+    if total - saldo > 0.009:
+        frappe.throw(_("Los montos suman {0} y el saldo de {1} es {2}.").format(
+            frappe.format(total, {"fieldtype": "Currency"}), referencia[1],
+            frappe.format(saldo, {"fieldtype": "Currency"})))
+
+    creados = []
+    for p in pagos:
+        forma = p.get("forma_pago")
+        if not forma:
+            frappe.throw(_("Elige la forma de pago de cada monto."))
+        cuenta = get_bank_cash_account(forma, doc.company).get("account")
+        if not cuenta:
+            frappe.throw(_("La forma de pago {0} no tiene cuenta para la compañía {1}.").format(forma, doc.company))
+        monto = flt(p.get("monto"))
+        pe = get_payment_entry(*referencia, party_amount=monto)
+        pe.mode_of_payment = forma
+        pe.paid_to = cuenta
+        pe.paid_to_account_currency = frappe.get_cached_value("Account", cuenta, "account_currency")
+        pe.paid_amount = pe.received_amount = monto
+        pe.references[0].allocated_amount = monto
+        pe.reference_no = p.get("referencia") or forma
+        pe.reference_date = nowdate()
+        pe.set(CAMPO_DEPOSITO, p.get("fecha_deposito"))
+        pe.set(CAMPO_NOTA_PAGO, p.get("nota"))
+        pe.project = doc.proyecto
+        pe.insert()
+        pe.submit()
+        creados.append(pe.name)
+    return creados
+
+
+def _referencia_de_cobro(doc, deducible=0):
+    campo_so, campo_si = PAGADORES[1] if int(deducible or 0) else PAGADORES[0]
+    if _enviado("Sales Invoice", doc.get(campo_si), []):
+        return ("Sales Invoice", doc.get(campo_si))
+    if _enviado("Sales Order", doc.get(campo_so), []):
+        return ("Sales Order", doc.get(campo_so))
+    frappe.throw(_("Envía primero la orden de venta para registrar el pago."))
 
 
 # ==========================================================================
 # Eventos de documentos de ERPNext (hooks.py -> doc_events)
 # ==========================================================================
+def ordenes_del_documento(doc):
+    """Órdenes ligadas al documento: la del encabezado y, en facturas, la de cada renglón."""
+    ordenes = [doc.get(CAMPO_ORDEN)]
+    if doc.doctype == "Sales Invoice":
+        ordenes += [i.get(CAMPO_ORDEN) for i in doc.items]
+    return list(dict.fromkeys(filter(None, ordenes)))
+
+
 def al_cambiar_documento(doc, method=None):
     if frappe.flags.taller_limpieza:  # taller/erp/limpieza.py: la orden también se borra
         return
-    nombre = doc.get(CAMPO_ORDEN)
-    if not nombre or not frappe.db.exists(DOCTYPE, nombre):
-        return
-    campo = _campo_de_documento(doc, nombre)
-    actual = frappe.db.get_value(DOCTYPE, nombre, campo) if campo else None
-    if campo and method == "on_trash":
-        if actual == doc.name:
-            frappe.db.set_value(DOCTYPE, nombre, campo, None, update_modified=False)
-    elif campo and actual != doc.name and not _vigente(doc.doctype, actual):
-        # Documento hecho a mano desde ERPNext (p. ej. factura desde la orden de venta)
-        frappe.db.set_value(DOCTYPE, nombre, campo, doc.name, update_modified=False)
-    actualizar_orden(nombre)
+    for nombre in ordenes_del_documento(doc):
+        if not frappe.db.exists(DOCTYPE, nombre):
+            continue
+        campo = _campo_de_documento(doc, nombre)
+        actual = frappe.db.get_value(DOCTYPE, nombre, campo) if campo else None
+        if campo and method == "on_trash":
+            if actual == doc.name:
+                frappe.db.set_value(DOCTYPE, nombre, campo, None, update_modified=False)
+        elif campo and actual != doc.name and not _vigente(doc.doctype, actual):
+            # Documento hecho a mano desde ERPNext (p. ej. factura desde la orden de venta)
+            frappe.db.set_value(DOCTYPE, nombre, campo, doc.name, update_modified=False)
+        actualizar_orden(nombre)
+
+
+def _ordenes_de_renglones(doc):
+    """Orden de cada renglón de la factura: la capturada o la de su orden de venta."""
+    ordenes = []
+    for item in doc.items:
+        orden = item.get(CAMPO_ORDEN) or (frappe.db.get_value("Sales Order", item.sales_order, CAMPO_ORDEN)
+                                           if item.sales_order else None)
+        ordenes.append(orden or doc.get(CAMPO_ORDEN))
+    return ordenes
+
+
+class FacturaTaller:
+    """Extiende Sales Invoice (hooks.py -> extend_doctype_class).
+
+    ERPNext exige que el proyecto del encabezado de la factura sea el de cada orden de
+    venta. Cada Orden Taller tiene su proyecto, así que en una factura de varias órdenes
+    el proyecto va en cada renglón (el de su orden) y esa comparación no aplica."""
+
+    def compare_values(self, ref_doc, fields, doc=None):
+        if doc is None and "Sales Order" in ref_doc and len(set(filter(None, _ordenes_de_renglones(self)))) > 1:
+            fields = [f for f in fields if f[0] != "project"]
+        return super().compare_values(ref_doc, fields, doc)
+
+
+def preparar_factura(doc, method=None):
+    """validate de Sales Invoice: cada renglón con su orden (la de su orden de venta), y el
+    encabezado con la orden solo si la factura es de una; `ordenes_taller` las lista todas.
+    Así también funciona una factura armada a mano en ERPNext con varias órdenes de venta."""
+    for item, orden in zip(doc.items, _ordenes_de_renglones(doc)):
+        item.set(CAMPO_ORDEN, orden)
+    ordenes = list(dict.fromkeys(i.get(CAMPO_ORDEN) for i in doc.items if i.get(CAMPO_ORDEN)))
+    if ordenes:
+        doc.set(CAMPO_ORDEN, ordenes[0] if len(ordenes) == 1 else None)
+    doc.set(CAMPO_ORDENES, ", ".join(ordenes) or doc.get(CAMPO_ORDEN))
+
+
+def fecha_de_deposito(pago):
+    """Fecha en que el pago llegó al banco: la capturada, la de conciliación o la del pago."""
+    return pago.get(CAMPO_DEPOSITO) or pago.get("clearance_date") or pago.get("posting_date")
+
+
+def validar_fecha_deposito(doc, method=None):
+    anterior = doc.get_doc_before_save()
+    if anterior and str(anterior.get(CAMPO_DEPOSITO) or "") != str(doc.get(CAMPO_DEPOSITO) or ""):
+        # Capturada a mano: la conciliación ya no la sobreescribe (taller/erp/conciliacion.py)
+        doc.set("deposito_por_conciliacion", 0)
+    if doc.get(CAMPO_DEPOSITO) and getdate(doc.get(CAMPO_DEPOSITO)) < getdate(doc.posting_date):
+        frappe.throw(_("La fecha de depósito no puede ser anterior a la del pago ({0}).")
+                     .format(frappe.format(doc.posting_date, {"fieldtype": "Date"})))
 
 
 def al_cambiar_pago(doc, method=None):
@@ -363,6 +586,10 @@ def al_cambiar_pago(doc, method=None):
             orden = frappe.db.get_value(ref.reference_doctype, ref.reference_name, CAMPO_ORDEN)
             if orden:
                 ordenes.add(orden)
+        if ref.reference_doctype == "Sales Invoice":
+            # Factura de varias órdenes: el encabezado va vacío
+            ordenes.update(frappe.get_all("Sales Invoice Item", pluck=CAMPO_ORDEN, distinct=True, filters={
+                "parent": ref.reference_name, "parenttype": "Sales Invoice", CAMPO_ORDEN: ["is", "set"]}))
     for orden in ordenes:
         actualizar_orden(orden)
 

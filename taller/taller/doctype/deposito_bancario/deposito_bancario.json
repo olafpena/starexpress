@@ -1,0 +1,277 @@
+{
+ "actions": [],
+ "creation": "2026-12-04 13:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Taller",
+ "name": "Deposito Bancario",
+ "modified": "2026-12-04 13:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "autoname": "format:DEP-{YYYY}-{#####}",
+ "naming_rule": "Expression (old style)",
+ "is_submittable": 1,
+ "track_changes": 1,
+ "title_field": "titulo",
+ "show_title_field_in_link": 0,
+ "search_fields": "tipo,fecha,referencia",
+ "field_order": [
+  "tipo",
+  "fecha",
+  "referencia",
+  "titulo",
+  "column_break_general",
+  "company",
+  "cuenta_origen",
+  "cuenta_banco",
+  "sec_pagos",
+  "pagos",
+  "sec_montos",
+  "total_pagos",
+  "monto_depositado",
+  "column_break_montos",
+  "comision",
+  "comision_incluye_iva",
+  "iva_comision",
+  "comision_neta",
+  "sec_cuentas",
+  "cuenta_comisiones",
+  "column_break_cuentas",
+  "cuenta_iva",
+  "sec_contabilidad",
+  "journal_entry",
+  "fecha_conciliacion",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "tipo",
+   "fieldtype": "Select",
+   "label": "Tipo",
+   "options": "Tarjetas\nEfectivo",
+   "default": "Tarjetas",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Tarjetas: liquidación de la terminal (cuenta puente). Efectivo: depósito del efectivo de caja."
+  },
+  {
+   "fieldname": "fecha",
+   "fieldtype": "Date",
+   "label": "Fecha del depósito",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "default": "Today",
+   "description": "La fecha del movimiento en el estado de cuenta."
+  },
+  {
+   "fieldname": "referencia",
+   "fieldtype": "Data",
+   "label": "Referencia del banco",
+   "in_list_view": 1,
+   "description": "Como aparece en el estado de cuenta (folio, lote de la terminal)."
+  },
+  {
+   "fieldname": "titulo",
+   "fieldtype": "Data",
+   "label": "Título",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_general",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Compañía",
+   "options": "Company",
+   "reqd": 1,
+   "remember_last_selected_value": 1
+  },
+  {
+   "fieldname": "cuenta_origen",
+   "fieldtype": "Link",
+   "label": "Cuenta de origen",
+   "options": "Account",
+   "reqd": 1,
+   "description": "Tarjetas por depositar, o Caja para efectivo."
+  },
+  {
+   "fieldname": "cuenta_banco",
+   "fieldtype": "Link",
+   "label": "Cuenta de banco",
+   "options": "Account",
+   "reqd": 1
+  },
+  {
+   "fieldname": "sec_pagos",
+   "fieldtype": "Section Break",
+   "label": "Cobros que incluye el depósito"
+  },
+  {
+   "fieldname": "pagos",
+   "fieldtype": "Table",
+   "label": "Cobros",
+   "options": "Pago Deposito Bancario",
+   "reqd": 1
+  },
+  {
+   "fieldname": "sec_montos",
+   "fieldtype": "Section Break",
+   "label": "Montos"
+  },
+  {
+   "fieldname": "total_pagos",
+   "fieldtype": "Currency",
+   "label": "Total de los cobros",
+   "read_only": 1
+  },
+  {
+   "fieldname": "monto_depositado",
+   "fieldtype": "Currency",
+   "label": "Monto depositado",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Lo que llegó al banco según el estado de cuenta."
+  },
+  {
+   "fieldname": "column_break_montos",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "comision",
+   "fieldtype": "Currency",
+   "label": "Comisión total",
+   "read_only": 1,
+   "description": "Total de los cobros menos el monto depositado."
+  },
+  {
+   "fieldname": "comision_incluye_iva",
+   "fieldtype": "Check",
+   "label": "La comisión incluye IVA",
+   "default": "1",
+   "depends_on": "eval:doc.tipo=='Tarjetas'"
+  },
+  {
+   "fieldname": "iva_comision",
+   "fieldtype": "Currency",
+   "label": "IVA de la comisión",
+   "read_only": 1,
+   "depends_on": "eval:doc.tipo=='Tarjetas'"
+  },
+  {
+   "fieldname": "comision_neta",
+   "fieldtype": "Currency",
+   "label": "Comisión sin IVA",
+   "read_only": 1,
+   "depends_on": "eval:doc.tipo=='Tarjetas'"
+  },
+  {
+   "fieldname": "sec_cuentas",
+   "fieldtype": "Section Break",
+   "label": "Cuentas de la comisión",
+   "collapsible": 1,
+   "depends_on": "eval:doc.tipo=='Tarjetas'"
+  },
+  {
+   "fieldname": "cuenta_comisiones",
+   "fieldtype": "Link",
+   "label": "Comisiones bancarias",
+   "options": "Account"
+  },
+  {
+   "fieldname": "column_break_cuentas",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "cuenta_iva",
+   "fieldtype": "Link",
+   "label": "IVA acreditable",
+   "options": "Account"
+  },
+  {
+   "fieldname": "sec_contabilidad",
+   "fieldtype": "Section Break",
+   "label": "Contabilidad y conciliación"
+  },
+  {
+   "fieldname": "journal_entry",
+   "fieldtype": "Link",
+   "label": "Asiento del depósito",
+   "options": "Journal Entry",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Es el movimiento que se concilia contra el estado de cuenta en Bank Reconciliation Tool."
+  },
+  {
+   "fieldname": "fecha_conciliacion",
+   "fieldtype": "Date",
+   "label": "Conciliado el",
+   "read_only": 1,
+   "no_copy": 1,
+   "allow_on_submit": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "options": "Deposito Bancario",
+   "read_only": 1,
+   "no_copy": 1,
+   "print_hide": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "submit": 1,
+   "cancel": 1,
+   "amend": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1,
+   "share": 1,
+   "email": 1,
+   "delete": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "submit": 1,
+   "cancel": 1,
+   "amend": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1,
+   "share": 1,
+   "email": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "submit": 1,
+   "cancel": 1,
+   "amend": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1,
+   "share": 1,
+   "email": 1
+  }
+ ],
+ "sort_field": "fecha",
+ "sort_order": "DESC",
+ "states": [],
+ "links": []
+}

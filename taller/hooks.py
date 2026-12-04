@@ -44,6 +44,9 @@ doctype_js = {
     "Sales Invoice": "public/js/documentos_erp.js",
 }
 
+# Facturas de varias órdenes: cada renglón con el proyecto de su orden (taller/erp/documentos.py)
+extend_doctype_class = {"Sales Invoice": ["taller.erp.documentos.FacturaTaller"]}
+
 # Montos y documentos de ERPNext ligados a la Orden Taller (taller/erp/documentos.py)
 _eventos_documento = {
     evento: "taller.erp.documentos.al_cambiar_documento"
@@ -54,10 +57,18 @@ doc_events = {
     "File": {"after_insert": "taller.fotos.forzar_privado"},
     "Quotation": _eventos_documento,
     "Sales Order": _eventos_documento,
-    "Sales Invoice": _eventos_documento,
+    # La orden de cada renglón y la lista de órdenes (facturas de varias órdenes)
+    "Sales Invoice": {**_eventos_documento, "validate": "taller.erp.documentos.preparar_factura"},
     "Payment Entry": {
+        "validate": "taller.erp.documentos.validar_fecha_deposito",
+        "before_update_after_submit": "taller.erp.documentos.validar_fecha_deposito",
         "on_submit": "taller.erp.documentos.al_cambiar_pago",
         "on_cancel": "taller.erp.documentos.al_cambiar_pago",
+    },
+    # Conciliación: la fecha de conciliación pasa a la fecha de depósito (taller/erp/conciliacion.py)
+    "Bank Transaction": {
+        evento: "taller.erp.conciliacion.al_cambiar_movimiento_bancario"
+        for evento in ("on_submit", "on_update_after_submit", "on_cancel")
     },
     # Costeo (taller/erp/costeo.py)
     "Stock Entry": {
