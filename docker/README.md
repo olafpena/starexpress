@@ -1,6 +1,8 @@
 # Entorno local (Docker)
 
-ERPNext v16.37.0 con la app `taller` de este repo. Sitio `frontend` en
+ERPNext v16.37.0 con la app `taller` de este repo y la app `cfdi_mx` (facturación
+CFDI 4.0, repo aparte clonado junto a este: `../cfdi_mx`, o la ruta en `CFDI_APP_PATH`
+de `docker/.env`). Sitio `frontend` en
 http://localhost:8080 (usuario `Administrator`, contraseña `admin`).
 
 ## Levantar
@@ -11,12 +13,12 @@ docker compose up -d --build
 docker compose logs -f create-site   # espera a que termine con código 0
 ```
 
-`create-site` crea el sitio `frontend` con ERPNext y `taller` si no existe; si ya
-existe, instala `taller` cuando falte y corre `bench migrate`.
+`create-site` crea el sitio `frontend` con ERPNext, `taller` y `cfdi_mx` si no existe;
+si ya existe, instala las apps que falten y corre `bench migrate`.
 
 El código de la app se monta desde la raíz del repo en `apps/taller` de todos los
-servicios de Frappe. Con `developer_mode`, lo que se edita en el Desk (DocTypes,
-workspaces) queda en este repo: haz commit y push aquí.
+servicios de Frappe (y `cfdi_mx` en `apps/cfdi_mx`). Con `developer_mode`, lo que se
+edita en el Desk (DocTypes, workspaces) queda en el repo de cada app: haz commit y push ahí.
 
 | Cambio | Qué correr |
 |---|---|

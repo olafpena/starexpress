@@ -1,5 +1,6 @@
-# Imagen de ERPNext con la app "taller" de este repo. Contexto: la raíz del repo
-# (docker/compose.yml). Para otra versión de ERPNext cambia BASE_IMAGE aquí y la
+# Imagen de ERPNext con la app "taller" de este repo y la app "cfdi_mx". Contexto: la
+# raíz del repo; cfdi_mx llega como contexto adicional (additional_contexts en
+# docker/compose.yml). Para otra versión de ERPNext cambia BASE_IMAGE aquí y la
 # etiqueta de la imagen en compose.yml.
 ARG BASE_IMAGE=frappe/erpnext:v16.37.0
 FROM ${BASE_IMAGE}
@@ -8,5 +9,6 @@ USER frappe
 WORKDIR /home/frappe/frappe-bench
 
 COPY --chown=frappe:0 . apps/taller
-RUN env/bin/pip install --no-cache-dir -e apps/taller \
-  && chmod -R g=u apps/taller
+COPY --chown=frappe:0 --from=cfdi_mx . apps/cfdi_mx
+RUN env/bin/pip install --no-cache-dir -e apps/taller -e apps/cfdi_mx \
+  && chmod -R g=u apps/taller apps/cfdi_mx

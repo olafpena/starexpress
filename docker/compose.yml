@@ -1,4 +1,4 @@
-# ERPNext v16.37.0 + la app taller de este repo, para desarrollo local.
+# ERPNext v16.37.0 + la app taller de este repo y la app cfdi_mx (repo hermano), para desarrollo local.
 #   cd docker && docker compose up -d --build
 # Basado en pwd.yml de github.com/frappe/frappe_docker.
 # La app se monta desde la raíz del repo (TALLER_APP_PATH, por omisión ..) en
@@ -13,6 +13,8 @@ x-imagen: &imagen
   pull_policy: never
 
 x-codigo: &codigo ${TALLER_APP_PATH:-..}:/home/frappe/frappe-bench/apps/taller
+# Facturación CFDI 4.0: repo aparte, por omisión junto a este (../cfdi_mx desde la raíz)
+x-codigo-cfdi: &codigo_cfdi ${CFDI_APP_PATH:-../../cfdi_mx}:/home/frappe/frappe-bench/apps/cfdi_mx
 
 services:
   backend:
@@ -20,6 +22,8 @@ services:
     build:
       context: ${TALLER_APP_PATH:-..}
       dockerfile: docker/Containerfile
+      additional_contexts:
+        cfdi_mx: ${CFDI_APP_PATH:-../../cfdi_mx}
     networks:
       - frappe_network
     deploy:
@@ -29,6 +33,7 @@ services:
       - sites:/home/frappe/frappe-bench/sites
       - logs:/home/frappe/frappe-bench/logs
       - *codigo
+      - *codigo_cfdi
     environment:
       DB_HOST: db
       DB_PORT: "3306"
@@ -67,6 +72,7 @@ services:
       - sites:/home/frappe/frappe-bench/sites
       - logs:/home/frappe/frappe-bench/logs
       - *codigo
+      - *codigo_cfdi
 
   create-site:
     <<: *imagen
@@ -79,6 +85,7 @@ services:
       - sites:/home/frappe/frappe-bench/sites
       - logs:/home/frappe/frappe-bench/logs
       - *codigo
+      - *codigo_cfdi
     entrypoint:
       - bash
       - -c
@@ -103,11 +110,15 @@ services:
         if [ -d "sites/frontend" ]; then
           echo "Site frontend already exists, skipping creation";
         else
-          bench new-site --mariadb-user-host-login-scope='%' --admin-password=admin --db-root-username=root --db-root-password=admin --install-app erpnext --install-app taller --set-default frontend;
+          bench new-site --mariadb-user-host-login-scope='%' --admin-password=admin --db-root-username=root --db-root-password=admin --install-app erpnext --install-app taller --install-app cfdi_mx --set-default frontend;
         fi;
         if ! bench --site frontend list-apps | grep -q '^taller '; then
           echo "Installing taller on site frontend";
           bench --site frontend install-app taller;
+        fi;
+        if ! bench --site frontend list-apps | grep -q '^cfdi_mx '; then
+          echo "Installing cfdi_mx on site frontend";
+          bench --site frontend install-app cfdi_mx;
         fi;
         echo "Applying DocType and patch updates";
         bench --site frontend migrate;
@@ -180,6 +191,7 @@ services:
       - sites:/home/frappe/frappe-bench/sites
       - logs:/home/frappe/frappe-bench/logs
       - *codigo
+      - *codigo_cfdi
     environment:
       FRAPPE_REDIS_CACHE: redis://redis-cache:6379
       FRAPPE_REDIS_QUEUE: redis://redis-queue:6379
@@ -203,6 +215,7 @@ services:
       - sites:/home/frappe/frappe-bench/sites
       - logs:/home/frappe/frappe-bench/logs
       - *codigo
+      - *codigo_cfdi
     environment:
       FRAPPE_REDIS_CACHE: redis://redis-cache:6379
       FRAPPE_REDIS_QUEUE: redis://redis-queue:6379
@@ -242,6 +255,7 @@ services:
       - sites:/home/frappe/frappe-bench/sites
       - logs:/home/frappe/frappe-bench/logs
       - *codigo
+      - *codigo_cfdi
     depends_on:
       configurator:
         condition: service_completed_successfully
