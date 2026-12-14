@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de usuario — Taller StarExpress</title>
+<style>
+  :root {
+    --tinta: #1f2933; --suave: #52606d; --linea: #d9e2ec; --fondo: #f5f7fa; --blanco: #fff;
+    --azul: #2563eb; --azul-c: #dbeafe; --verde: #15803d; --verde-c: #dcfce7;
+    --gris: #64748b; --gris-c: #e2e8f0; --rojo: #b91c1c; --rojo-c: #fee2e2;
+    --naranja: #c2410c; --naranja-c: #ffedd5; --morado: #6d28d9; --morado-c: #ede9fe;
+    --amarillo-c: #fef9c3; --amarillo: #a16207;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         color: var(--tinta); background: var(--fondo); }
+  .contenedor { display: grid; grid-template-columns: 270px 1fr; min-height: 100vh; }
+  nav { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: #102a43;
+        color: #bcccdc; padding: 24px 18px; font-size: 14px; }
+  nav h2 { color: #fff; font-size: 17px; margin: 0 0 4px; }
+  nav p { margin: 0 0 18px; font-size: 12px; color: #829ab1; }
+  nav a { display: block; color: #d9e2ec; text-decoration: none; padding: 5px 8px; border-radius: 6px; }
+  nav a:hover { background: #243b53; color: #fff; }
+  nav .grupo { margin: 16px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #829ab1; }
+  main { padding: 40px 56px 80px; max-width: 1100px; }
+  header.portada { background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #fff;
+                   border-radius: 16px; padding: 36px 40px; margin-bottom: 36px; }
+  header.portada h1 { margin: 0 0 8px; font-size: 32px; }
+  header.portada p { margin: 0; opacity: .9; max-width: 720px; }
+  section { background: var(--blanco); border: 1px solid var(--linea); border-radius: 14px;
+            padding: 28px 34px; margin-bottom: 28px; }
+  h2 { margin-top: 0; font-size: 24px; border-bottom: 2px solid var(--linea); padding-bottom: 8px; }
+  h3 { font-size: 18px; margin: 26px 0 8px; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 18px; font-size: 15px; }
+  th, td { border: 1px solid var(--linea); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #f0f4f8; }
+  code, kbd { background: #f0f4f8; border: 1px solid var(--linea); border-radius: 4px; padding: 0 5px; font-size: 14px; }
+  kbd { font-family: inherit; font-weight: 600; }
+  .nota, .ojo, .tip { border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+  .nota { background: var(--azul-c); border-left: 5px solid var(--azul); }
+  .ojo { background: var(--naranja-c); border-left: 5px solid var(--naranja); }
+  .tip { background: var(--verde-c); border-left: 5px solid var(--verde); }
+  ol.pasos-num li { margin-bottom: 6px; }
+
+  /* ---- Diagramas ---- */
+  .diagrama { background: #fbfcfe; border: 1px dashed #bcccdc; border-radius: 12px; padding: 20px;
+              margin: 16px 0 20px; overflow-x: auto; }
+  .diagrama .titulo { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--suave);
+                      margin-bottom: 12px; font-weight: 600; }
+  .fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .caja { border-radius: 10px; padding: 8px 12px; font-size: 14px; font-weight: 600; border: 2px solid;
+          background: #fff; text-align: center; min-width: 92px; line-height: 1.25; }
+  .caja small { display: block; font-weight: 400; font-size: 11.5px; opacity: .85; }
+  .f { color: var(--gris); font-size: 20px; font-weight: 700; }
+  .c-inicio { border-color: var(--gris); background: var(--gris-c); }
+  .c-recep { border-color: var(--azul); background: var(--azul-c); }
+  .c-hyp { border-color: var(--naranja); background: var(--naranja-c); }
+  .c-mec { border-color: var(--morado); background: var(--morado-c); }
+  .c-cal { border-color: var(--amarillo); background: var(--amarillo-c); }
+  .c-cierre { border-color: var(--verde); background: var(--verde-c); }
+  .c-rojo { border-color: var(--rojo); background: var(--rojo-c); }
+  .c-opc { border-style: dashed; }
+  .leyenda { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; margin-top: 14px; color: var(--suave); }
+  .leyenda span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px;
+                          margin-right: 6px; vertical-align: -1px; border: 2px solid; }
+  .l-recep::before { background: var(--azul-c); border-color: var(--azul) !important; }
+  .l-hyp::before { background: var(--naranja-c); border-color: var(--naranja) !important; }
+  .l-mec::before { background: var(--morado-c); border-color: var(--morado) !important; }
+  .l-cal::before { background: var(--amarillo-c); border-color: var(--amarillo) !important; }
+  .l-cierre::before { background: var(--verde-c); border-color: var(--verde) !important; }
+  .retrabajo { margin-top: 10px; font-size: 13.5px; color: var(--amarillo); font-weight: 600; }
+  svg text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+
+  .tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin: 14px 0; }
+  .tarjeta { border: 1px solid var(--linea); border-radius: 12px; padding: 14px 16px; background: #fbfcfe; }
+  .tarjeta h4 { margin: 0 0 6px; font-size: 16px; }
+  .tarjeta p, .tarjeta ul { margin: 0; font-size: 14.5px; }
+  .tarjeta ul { padding-left: 18px; }
+  .etiqueta { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 10px; }
+  .e-verde { background: var(--verde-c); color: var(--verde); }
+  .e-azul { background: var(--azul-c); color: var(--azul); }
+  .e-gris { background: var(--gris-c); color: var(--gris); }
+  .e-rojo { background: var(--rojo-c); color: var(--rojo); }
+  .e-naranja { background: var(--naranja-c); color: var(--naranja); }
+
+  details { border: 1px solid var(--linea); border-radius: 10px; padding: 10px 14px; margin: 8px 0; background: #fbfcfe; }
+  summary { cursor: pointer; font-weight: 600; }
+
+  @media (max-width: 900px) {
+    .contenedor { display: block; }
+    nav { position: static; height: auto; }
+    main { padding: 20px; }
+    section { padding: 20px; }
+  }
+  @media print {
+    nav { display: none; }
+    .contenedor { display: block; }
+    main { padding: 0; max-width: none; }
+    section { break-inside: avoid-page; border: none; padding: 0 0 12px; }
+    body { background: #fff; }
+  }
+</style>
+</head>
+<body>
+<div class="contenedor">
+
+<nav>
+  <h2>Manual del Taller</h2>
+  <p>StarExpress · ERPNext</p>
+  <div class="grupo">Empezar</div>
+  <a href="#intro">1. ¿Qué es el sistema?</a>
+  <a href="#conceptos">2. Palabras clave</a>
+  <a href="#roles">3. ¿Quién hace qué?</a>
+  <div class="grupo">La orden de taller</div>
+  <a href="#vista">4. La vida de una orden</a>
+  <a href="#crear">5. Abrir una orden</a>
+  <a href="#avanzar">6. Cómo avanzar un paso</a>
+  <a href="#flujos">7. Los tres recorridos</a>
+  <a href="#inventario">8. Inventario de la unidad</a>
+  <a href="#valuacion">9. Valuación (Audatex)</a>
+  <a href="#requisitos">10. Qué pide cada paso</a>
+  <a href="#estatus">11. Estatus, cancelar y reactivar</a>
+  <div class="grupo">Dinero</div>
+  <a href="#quienpaga">12. ¿Quién paga?</a>
+  <a href="#documentos">13. Cotización, venta, factura, cobro</a>
+  <a href="#banco">14. Depósitos y conciliación</a>
+  <div class="grupo">Facturación electrónica</div>
+  <a href="#cfdi">15. CFDI 4.0: timbrar y cancelar</a>
+  <div class="grupo">Consultas</div>
+  <a href="#reportes">16. Reportes</a>
+  <a href="#faq">17. Problemas frecuentes</a>
+  <a href="#resumen">18. Hoja rápida por puesto</a>
+</nav>
+
+<main>
+
+<header class="portada">
+  <h1>Manual de usuario del Taller</h1>
+  <p>Cómo llevar una orden de taller de principio a fin en el sistema: recepción del vehículo,
+     trabajo en piso, cobro, depósito al banco y factura electrónica (CFDI). Pensado para el
+     personal del taller, sin términos técnicos.</p>
+</header>
+
+<!-- 1 -->
+<section id="intro">
+  <h2>1. ¿Qué es el sistema?</h2>
+  <p>El sistema tiene dos partes que trabajan juntas dentro de ERPNext:</p>
+  <div class="tarjetas">
+    <div class="tarjeta">
+      <h4>🔧 Taller</h4>
+      <p>Lleva la <b>Orden de Taller (O.S.)</b> paso a paso: quién la recibió, en qué área está el
+         coche, cuánto tiempo llevó cada paso, qué se cobró y qué se facturó.</p>
+    </div>
+    <div class="tarjeta">
+      <h4>🧾 CFDI México</h4>
+      <p>Convierte las facturas de ERPNext en <b>facturas electrónicas CFDI 4.0</b> ante el SAT
+         (timbrado) y permite cancelarlas con el motivo correcto.</p>
+    </div>
+    <div class="tarjeta">
+      <h4>📊 ERPNext (contabilidad)</h4>
+      <p>Cotizaciones, órdenes de venta, facturas, cobros, inventario y bancos. La orden de taller
+         los crea por ti con el botón <kbd>Crear</kbd>; no hace falta capturarlos a mano.</p>
+    </div>
+  </div>
+  <div class="nota"><b>Idea principal:</b> todo empieza y termina en la <b>Orden Taller</b>. Desde
+    ella se avanza el trabajo y se crean los documentos de dinero. Si buscas algo, búscalo
+    primero en la orden.</div>
+</section>
+
+<!-- 2 -->
+<section id="conceptos">
+  <h2>2. Palabras clave</h2>
+  <table>
+    <tr><th style="width:24%">Término</th><th>Qué significa</th></tr>
+    <tr><td><b>Orden Taller (O.S.)</b></td><td>La orden de servicio de un vehículo. Es el documento central.</td></tr>
+    <tr><td><b>Tipo de orden</b></td><td><b>Hojalatería y Pintura</b> (el normal), <b>Mecánica</b>, o <b>Ambos</b> (primero mecánica y luego hojalatería y pintura).</td></tr>
+    <tr><td><b>Tipo de flujo</b></td><td>Quién paga: <b>Particular</b> (el cliente), <b>Agencia</b> (la agencia es el cliente) o <b>Aseguradora</b> (la aseguradora paga y el cliente paga el deducible).</td></tr>
+    <tr><td><b>Paso</b></td><td>Cada etapa del trabajo (Recepción, Carrocería, Pintura, Cobro…). Cada uno tiene un responsable.</td></tr>
+    <tr><td><b>En Proceso / Completado / Anulado</b></td><td>Los tres estados de un paso. <i>Anulado</i> significa "este paso no aplicó, se saltó".</td></tr>
+    <tr><td><b>Inventario</b></td><td>La hoja de entrada del vehículo: datos del coche, accesorios, daños, fotos y firmas.</td></tr>
+    <tr><td><b>Valuación</b></td><td>El presupuesto de daños. Se lee del PDF de Audatex o se captura a mano.</td></tr>
+    <tr><td><b>Conceptos</b></td><td>Los renglones (refacciones, mano de obra, materiales) que se cobran en la orden.</td></tr>
+    <tr><td><b>Regla</b></td><td>Un requisito que el sistema revisa antes de dejarte avanzar (p. ej. "falta la valuación aprobada").</td></tr>
+    <tr><td><b>Estatus</b></td><td>Etiqueta de color de la orden: Activo, Inactivo, Cancelado o Terminado.</td></tr>
+    <tr><td><b>Deducible</b></td><td>Lo que el cliente paga en un siniestro de aseguradora. Se captura con IVA.</td></tr>
+    <tr><td><b>C X C</b></td><td>Cuentas por cobrar: ya hay factura, pero falta dinero.</td></tr>
+    <tr><td><b>Timbrar</b></td><td>Enviar la factura al SAT (vía un PAC) para que sea un CFDI válido con su UUID.</td></tr>
+  </table>
+</section>
+
+<!-- 3 -->
+<section id="roles">
+  <h2>3. ¿Quién hace qué?</h2>
+  <p>Cada paso tiene un puesto (rol) responsable. Solo ese puesto ve los botones para mover la orden en su paso.
+     El <b>Jefe de Taller</b> puede mover cualquier paso y es el único que puede <b>cancelar</b> una orden.</p>
+  <table>
+    <tr><th>Puesto</th><th>Pasos que atiende</th></tr>
+    <tr><td>Chofer</td><td>Recolección</td></tr>
+    <tr><td>Asesor de Servicio</td><td>Recepción, Cotización, Autorización del cliente, Entrega. Abre las órdenes.</td></tr>
+    <tr><td>Hojalatero · Preparador · Pintor · Armador · Pulidor</td><td>Carrocería · Preparación · Pintura · Armado · Pulido</td></tr>
+    <tr><td>Mecánico</td><td>Diagnóstico, Reparación, Hallazgo adicional</td></tr>
+    <tr><td>Almacenista</td><td>Refacciones</td></tr>
+    <tr><td>Inspector de Calidad</td><td>Control de calidad / Control de calidad y ruta</td></tr>
+    <tr><td>Lavador</td><td>Lavado</td></tr>
+    <tr><td>Cajero</td><td>Cobro</td></tr>
+    <tr><td>Facturista</td><td>Facturación (cierra la orden) y timbrado CFDI</td></tr>
+    <tr><td>Jefe de Taller</td><td>Todo, más Cancelar / Reactivar. Ve el costeo.</td></tr>
+  </table>
+</section>
+
+<!-- 4 -->
+<section id="vista">
+  <h2>4. La vida de una orden (vista general)</h2>
+  <p>Sin importar el tipo, toda orden pasa por estas cinco grandes etapas:</p>
+  <div class="diagrama">
+    <div class="titulo">Etapas de una orden</div>
+    <svg viewBox="0 0 980 170" width="100%" role="img" aria-label="Etapas: Entrada, Trabajo, Calidad, Entrega y cobro, Facturación">
+      <defs>
+        <marker id="pt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+      </defs>
+      <g font-size="15" text-anchor="middle">
+        <rect x="10" y="30" width="170" height="80" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+        <text x="95" y="62" font-weight="700">1. Entrada</text>
+        <text x="95" y="84" font-size="12.5">Recolección · Recepción</text>
+        <text x="95" y="100" font-size="12.5">Inventario · Valuación</text>
+
+        <rect x="210" y="30" width="170" height="80" rx="12" fill="#ffedd5" stroke="#c2410c" stroke-width="2"/>
+        <text x="295" y="62" font-weight="700">2. Trabajo</text>
+        <text x="295" y="84" font-size="12.5">Mecánica y/o</text>
+        <text x="295" y="100" font-size="12.5">hojalatería y pintura</text>
+
+        <rect x="410" y="30" width="170" height="80" rx="12" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
+        <text x="495" y="62" font-weight="700">3. Calidad</text>
+        <text x="495" y="84" font-size="12.5">Checklist aprobado</text>
+        <text x="495" y="100" font-size="12.5">o retrabajo</text>
+
+        <rect x="610" y="30" width="170" height="80" rx="12" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+        <text x="695" y="62" font-weight="700">4. Salida</text>
+        <text x="695" y="84" font-size="12.5">Lavado · Entrega</text>
+        <text x="695" y="100" font-size="12.5">Cobro</text>
+
+        <rect x="810" y="30" width="160" height="80" rx="12" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+        <text x="890" y="62" font-weight="700">5. Facturación</text>
+        <text x="890" y="84" font-size="12.5">Factura + CFDI</text>
+        <text x="890" y="100" font-size="12.5">Orden terminada</text>
+      </g>
+      <g stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#pt)">
+        <line x1="180" y1="70" x2="207" y2="70"/>
+        <line x1="380" y1="70" x2="407" y2="70"/>
+        <line x1="580" y1="70" x2="607" y2="70"/>
+        <line x1="780" y1="70" x2="807" y2="70"/>
+        <path d="M495,112 C495,150 295,150 295,114" stroke="#a16207" stroke-dasharray="5 4"/>
+      </g>
+      <text x="395" y="160" font-size="12.5" fill="#a16207" text-anchor="middle">retrabajo: regresa al área que falló</text>
+    </svg>
+  </div>
+  <p>En paralelo, desde la orden se generan los documentos de dinero: <b>Cotización → Orden de venta → Cobro(s) → Factura → CFDI</b>
+     (ver <a href="#documentos">sección 13</a>).</p>
+</section>
+
+<!-- 5 -->
+<section id="crear">
+  <h2>5. Abrir una orden</h2>
+  <ol class="pasos-num">
+    <li>Ve a <b>Taller → Orden Taller → + Nuevo</b> (Asesor de Servicio o Jefe de Taller).</li>
+    <li>Elige el <b>Tipo de orden</b>: Hojalatería y Pintura, Mecánica o Ambos.
+      <br><small>Solo se puede cambiar mientras la orden está en <i>Nueva</i>.</small></li>
+    <li>Elige el <b>Tipo de flujo</b> (quién paga): Particular, Agencia o Aseguradora.</li>
+    <li>Captura el <b>cliente</b>. En Aseguradora captura también la aseguradora, siniestro, póliza y deducible.</li>
+    <li>Si hay que ir por el coche, marca <b>Requiere recolección</b> y la dirección.</li>
+    <li><kbd>Guardar</kbd>. La orden nace con estado <b>Nueva</b> y estatus <span class="etiqueta e-verde">Activo</span>.</li>
+  </ol>
+  <div class="diagrama">
+    <div class="titulo">¿Por dónde empieza?</div>
+    <div class="fila">
+      <div class="caja c-inicio">Nueva</div><span class="f">→</span>
+      <div class="caja" style="border-color:#94a3b8">¿Requiere recolección?</div>
+    </div>
+    <div class="fila" style="margin:10px 0 0 150px">
+      <span class="f">↳ Sí</span><div class="caja c-recep c-opc">Recolección<small>Chofer levanta inventario</small></div>
+      <span class="f">→</span><div class="caja c-recep">Recepción</div>
+    </div>
+    <div class="fila" style="margin:8px 0 0 150px">
+      <span class="f">↳ No</span><div class="caja c-recep">Recepción<small>Asesor levanta inventario</small></div>
+    </div>
+    <p style="font-size:13px;color:#52606d;margin:12px 0 0">Las órdenes de <b>Mecánica</b> siempre empiezan en Recepción (no tienen Recolección).</p>
+  </div>
+</section>
+
+<!-- 6 -->
+<section id="avanzar">
+  <h2>6. Cómo avanzar un paso</h2>
+  <p>Arriba a la derecha de la orden aparece el botón <kbd>Acciones</kbd> con lo que <b>tu puesto</b> puede hacer en el paso actual.</p>
+  <div class="diagrama">
+    <div class="titulo">Los estados de cada paso</div>
+    <svg viewBox="0 0 860 200" width="100%" role="img" aria-label="Un paso entra En Proceso y sale Completado o Anulado; de ambos se pasa al siguiente paso">
+      <defs>
+        <marker id="pt2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+      </defs>
+      <g font-size="15" text-anchor="middle">
+        <rect x="20" y="70" width="190" height="60" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+        <text x="115" y="98" font-weight="700">Paso · En Proceso</text>
+        <text x="115" y="117" font-size="12">se está trabajando</text>
+
+        <rect x="340" y="10" width="190" height="60" rx="12" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+        <text x="435" y="38" font-weight="700">Paso · Completado</text>
+        <text x="435" y="57" font-size="12">terminado</text>
+
+        <rect x="340" y="130" width="190" height="60" rx="12" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+        <text x="435" y="158" font-weight="700">Paso · Anulado</text>
+        <text x="435" y="177" font-size="12">no aplicó, se saltó</text>
+
+        <rect x="650" y="70" width="190" height="60" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+        <text x="745" y="98" font-weight="700">Siguiente paso</text>
+        <text x="745" y="117" font-size="12">En Proceso</text>
+      </g>
+      <g stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#pt2)">
+        <path d="M210,90 L337,45"/><path d="M210,110 L337,155"/>
+        <path d="M530,45 L647,90"/><path d="M530,155 L647,110"/>
+      </g>
+      <g font-size="13" fill="#1f2933" font-weight="600">
+        <text x="250" y="55">Completar</text><text x="260" y="152">Anular</text>
+        <text x="560" y="55">Avanzar</text><text x="560" y="152">Avanzar</text>
+      </g>
+    </svg>
+  </div>
+  <ul>
+    <li><b>Completar</b>: el trabajo del paso está hecho. El sistema revisa los requisitos (ver <a href="#requisitos">sección 10</a>).</li>
+    <li><b>Anular</b>: el paso no se necesita en esta orden (p. ej. no hubo hallazgo adicional). <b>Facturación no se puede anular.</b></li>
+    <li><b>Avanzar</b> lleva la orden al siguiente paso, que entra <i>En Proceso</i>.</li>
+  </ul>
+  <h3>La sección "Flujo de la orden"</h3>
+  <p>Muestra una tarjeta por paso con su número, nombre y estado, y la tabla <b>Pasos</b> con: quién lo movió,
+     fecha y hora, <b>horas estimadas</b> (editables) y <b>horas reales</b> (el sistema las cuenta solas, incluyendo retrabajos).</p>
+  <div class="tip"><b>Tip:</b> en la lista de órdenes puedes filtrar por <b>Paso actual</b> para ver, por ejemplo,
+     todos los coches que están en Pintura.</div>
+  <div class="ojo"><b>Si el sistema no te deja avanzar</b>, te muestra un mensaje con lo que falta (todas las faltas juntas).
+     Corrige lo indicado y vuelve a intentar. Algunos mensajes son solo <b>advertencias</b>: avisan, pero sí dejan avanzar.</div>
+</section>
+
+<!-- 7 -->
+<section id="flujos">
+  <h2>7. Los tres recorridos (según el tipo de orden)</h2>
+  <p>Los tres tipos de flujo (Particular, Agencia, Aseguradora) recorren los mismos pasos; lo que cambia
+     son los requisitos y quién paga. Lo que sí cambia el recorrido es el <b>tipo de orden</b>:</p>
+
+  <div class="diagrama">
+    <div class="titulo">A · Hojalatería y Pintura (12 pasos)</div>
+    <div class="fila">
+      <div class="caja c-recep c-opc">Recolección<small>opcional</small></div><span class="f">→</span>
+      <div class="caja c-recep">Recepción</div><span class="f">→</span>
+      <div class="caja c-hyp">Carrocería</div><span class="f">→</span>
+      <div class="caja c-hyp">Preparación</div><span class="f">→</span>
+      <div class="caja c-hyp">Pintura</div><span class="f">→</span>
+      <div class="caja c-hyp">Armado</div><span class="f">→</span>
+      <div class="caja c-hyp">Pulido</div><span class="f">→</span>
+      <div class="caja c-cal">Control de calidad</div><span class="f">→</span>
+      <div class="caja c-cierre">Lavado</div><span class="f">→</span>
+      <div class="caja c-cierre">Entrega</div><span class="f">→</span>
+      <div class="caja c-cierre">Cobro</div><span class="f">→</span>
+      <div class="caja c-cierre">Facturación</div>
+    </div>
+    <div class="retrabajo">↺ Retrabajo: Control de calidad puede regresar la unidad a Carrocería, Preparación, Pintura, Armado o Pulido.</div>
+  </div>
+
+  <div class="diagrama">
+    <div class="titulo">B · Mecánica (12 pasos)</div>
+    <div class="fila">
+      <div class="caja c-recep">Recepción</div><span class="f">→</span>
+      <div class="caja c-mec">Diagnóstico</div><span class="f">→</span>
+      <div class="caja c-mec">Cotización</div><span class="f">→</span>
+      <div class="caja c-mec">Autorización del cliente</div><span class="f">→</span>
+      <div class="caja c-mec">Refacciones</div><span class="f">→</span>
+      <div class="caja c-mec">Reparación</div><span class="f">→</span>
+      <div class="caja c-mec c-opc">Hallazgo adicional<small>se anula si no hubo</small></div><span class="f">→</span>
+      <div class="caja c-cal">Control de calidad y ruta</div><span class="f">→</span>
+      <div class="caja c-cierre">Lavado</div><span class="f">→</span>
+      <div class="caja c-cierre">Entrega</div><span class="f">→</span>
+      <div class="caja c-cierre">Cobro</div><span class="f">→</span>
+      <div class="caja c-cierre">Facturación</div>
+    </div>
+    <div class="retrabajo">↺ Retrabajo: Control de calidad y ruta puede regresar la unidad a Reparación.</div>
+  </div>
+
+  <div class="diagrama">
+    <div class="titulo">C · Ambos: mecánica y luego hojalatería y pintura (18 pasos)</div>
+    <div class="fila">
+      <div class="caja c-recep c-opc">Recolección<small>opcional</small></div><span class="f">→</span>
+      <div class="caja c-recep">Recepción</div><span class="f">→</span>
+      <div class="caja c-mec">Diagnóstico</div><span class="f">→</span>
+      <div class="caja c-mec">Cotización</div><span class="f">→</span>
+      <div class="caja c-mec">Autorización del cliente</div><span class="f">→</span>
+      <div class="caja c-mec">Refacciones</div><span class="f">→</span>
+      <div class="caja c-mec">Reparación</div><span class="f">→</span>
+      <div class="caja c-mec c-opc">Hallazgo adicional</div><span class="f">→</span>
+      <div class="caja c-hyp">Carrocería</div><span class="f">→</span>
+      <div class="caja c-hyp">Preparación</div><span class="f">→</span>
+      <div class="caja c-hyp">Pintura</div><span class="f">→</span>
+      <div class="caja c-hyp">Armado</div><span class="f">→</span>
+      <div class="caja c-hyp">Pulido</div><span class="f">→</span>
+      <div class="caja c-cal">Control de calidad y ruta</div><span class="f">→</span>
+      <div class="caja c-cierre">Lavado</div><span class="f">→</span>
+      <div class="caja c-cierre">Entrega</div><span class="f">→</span>
+      <div class="caja c-cierre">Cobro</div><span class="f">→</span>
+      <div class="caja c-cierre">Facturación</div>
+    </div>
+    <div class="retrabajo">↺ Retrabajo: un solo control de calidad, que puede regresar a Reparación o a cualquier paso de hojalatería y pintura.</div>
+    <div class="leyenda">
+      <span class="l-recep">Entrada</span><span class="l-mec">Mecánica</span><span class="l-hyp">Hojalatería y pintura</span>
+      <span class="l-cal">Calidad</span><span class="l-cierre">Salida y cierre</span>
+      <span style="color:#52606d">Borde punteado = puede anularse/omitirse</span>
+    </div>
+  </div>
+  <div class="nota">Al completar <b>Facturación</b> la orden queda <b>cerrada</b> (enviada) y su estatus cambia a
+    <span class="etiqueta e-azul">Terminado</span>. Ya no se pueden mover sus pasos.</div>
+</section>
+
+<!-- 8 -->
+<section id="inventario">
+  <h2>8. Inventario de la unidad</h2>
+  <p>Toda orden tiene <b>un</b> inventario: la hoja de entrada del vehículo. Se levanta en <b>Recolección</b> (si la orden la
+     requiere) o en <b>Recepción</b>. Sin el inventario <b>enviado</b>, esos pasos no se pueden completar ni anular.</p>
+  <table>
+    <tr><th>Sección del inventario</th><th>Qué se captura</th></tr>
+    <tr><td>Cliente y contacto</td><td>Quién entrega el vehículo y cómo localizarlo.</td></tr>
+    <tr><td>Vehículo</td><td>Placas, VIN, marca, modelo, año, color. Al teclear el VIN el sistema revisa que sea válido y llena marca/modelo/año solo.</td></tr>
+    <tr><td>Kilometraje, combustible y tablero</td><td>Kilómetros, nivel de gasolina, testigos encendidos.</td></tr>
+    <tr><td>Accesorios, documentos y llaves</td><td>Lista precargada (gato, refacción, tarjeta de circulación, llaves…): marca lo que trae.</td></tr>
+    <tr><td>Carrocería y cristales</td><td>Los daños por zona (19 zonas: defensas, cofre, puertas, toldo, cristales, rines, interiores), con foto de cada daño.</td></tr>
+    <tr><td>Evidencia fotográfica</td><td>Fotos <b>obligatorias</b>: frente, trasera, costado izquierdo, costado derecho, esquinas en diagonal, tablero encendido, VIN, placas, interior, cajuela con refacción y herramienta.</td></tr>
+    <tr><td>Firmas y conformidad</td><td>Firma del cliente y de quien recibe. En <b>Agencia</b>: número de orden y asesor de la agencia.</td></tr>
+  </table>
+  <div class="tip"><b>VIN:</b> son 17 caracteres, sin las letras I, O ni Q. Si es un VIN de Norteamérica (empieza con 1–5;
+     México es 3) y el dígito verificador no cuadra, el sistema no lo acepta: revisa que esté bien copiado.</div>
+  <div class="nota">Las fotos y firmas son <b>privadas</b>: solo las ven usuarios del sistema.</div>
+</section>
+
+<!-- 9 -->
+<section id="valuacion">
+  <h2>9. Valuación (presupuesto de daños)</h2>
+  <p>Aplica a Hojalatería y Pintura y a Ambos. <b>Recepción no se puede completar sin una valuación aprobada.</b></p>
+  <div class="diagrama">
+    <div class="titulo">Cómo se hace la valuación</div>
+    <div class="fila">
+      <div class="caja c-inicio">Orden<small>Crear → Valuación</small></div><span class="f">→</span>
+      <div class="caja c-recep">¿Agencia o Aseguradora?<small>Adjuntar PDF de Audatex<br>y "Leer PDF de Audatex"</small></div>
+      <span class="f">/</span>
+      <div class="caja c-recep">¿Particular?<small>Capturar partidas a mano</small></div>
+      <span class="f">→</span>
+      <div class="caja c-cal">Revisar partidas<small>deben cuadrar con el PDF (±$1)</small></div><span class="f">→</span>
+      <div class="caja c-cierre">Enviar = Aprobar</div><span class="f">→</span>
+      <div class="caja c-cierre">Pasa a la orden<small>vehículo, siniestro, conceptos</small></div>
+    </div>
+  </div>
+  <ul>
+    <li>Tipos de partida: Refacción, Mano de obra hojalatería, Mano de obra pintura, Material de pintura,
+        Material de reparación y Otro; cada una con su descuento.</li>
+    <li>Al aprobarla, las partidas se copian a los <b>Conceptos</b> de la orden y quedan bloqueadas.
+        En Aseguradora también se copian siniestro, póliza, autorización y monto autorizado.</li>
+    <li>Solo hay una valuación vigente por orden. Para corregirla: <b>Cancelar</b> y luego <b>Modificar</b> (amend).</li>
+  </ul>
+</section>
+
+<!-- 10 -->
+<section id="requisitos">
+  <h2>10. Qué pide cada paso para avanzar</h2>
+  <p>Son las reglas que vienen configuradas. El Jefe de Taller o el administrador pueden agregar más en
+     <b>Regla Transicion Taller</b>.</p>
+  <table>
+    <tr><th>Paso / momento</th><th>Aplica a</th><th>Requisito</th></tr>
+    <tr><td>Recolección / Recepción</td><td>Todos</td><td>Inventario enviado.</td></tr>
+    <tr><td>Completar Recepción</td><td>Todos</td><td>Placas o VIN registrados en el inventario.</td></tr>
+    <tr><td>Completar Recepción</td><td>Hojalatería y Pintura</td><td>Valuación aprobada.</td></tr>
+    <tr><td>Entrar a Carrocería</td><td>Aseguradora</td><td>Número de siniestro y autorización de la aseguradora.</td></tr>
+    <tr><td>Entrar a Carrocería</td><td>Agencia</td><td>Número de orden de la agencia (en el inventario).</td></tr>
+    <tr><td>Entrar a Carrocería</td><td>Particular</td><td>Presupuesto aprobado por el cliente.</td></tr>
+    <tr><td>Completar Diagnóstico</td><td>Mecánica</td><td>Diagnóstico capturado.</td></tr>
+    <tr><td>Completar Cotización</td><td>Mecánica</td><td>Cotización creada (Crear → Cotización).</td></tr>
+    <tr><td>Completar Autorización del cliente</td><td>Mecánica</td><td>Presupuesto aprobado (se marca solo al enviar la orden de venta).</td></tr>
+    <tr><td>Completar Hallazgo adicional</td><td>Mecánica</td><td>Hallazgo descrito y agregado a la orden de venta (<i>Actualizar artículos</i>). Si no hubo, se <b>anula</b>.</td></tr>
+    <tr><td>Completar Control de calidad</td><td>Todos</td><td>Checklist de calidad aprobado (o mandar a retrabajo).</td></tr>
+    <tr><td>Completar Entrega</td><td>Todos</td><td>Quién recibió la unidad y fecha de entrega.</td></tr>
+    <tr><td>Completar Cobro</td><td>Particular</td><td>Saldo en cero.</td></tr>
+    <tr><td>Completar Cobro</td><td>Aseguradora</td><td>Deducible cobrado completo.</td></tr>
+    <tr><td>Completar Cobro</td><td>Agencia</td><td><span class="etiqueta e-naranja">Advertencia</span> si hay saldo y la forma de pago no es Crédito (sí deja avanzar).</td></tr>
+    <tr><td>Completar Facturación</td><td>Todos</td><td>Factura(s) de la orden enviadas.</td></tr>
+  </table>
+</section>
+
+<!-- 11 -->
+<section id="estatus">
+  <h2>11. Estatus, cancelar y reactivar</h2>
+  <p>Además del paso, cada orden tiene un <b>Estatus</b> de color que se ve en la lista y en el encabezado:</p>
+  <p>
+    <span class="etiqueta e-verde">Activo</span> en trabajo ·
+    <span class="etiqueta e-gris">Inactivo</span> detenida (p. ej. esperando al cliente o una pieza) ·
+    <span class="etiqueta e-rojo">Cancelado</span> ·
+    <span class="etiqueta e-azul">Terminado</span> cerrada
+  </p>
+  <div class="diagrama">
+    <div class="titulo">Cómo cambia el estatus</div>
+    <div class="fila">
+      <div class="caja c-cierre">Activo</div><span class="f">⇄</span>
+      <div class="caja c-inicio">Inactivo<small>a mano</small></div>
+    </div>
+    <div class="fila" style="margin-top:10px">
+      <div class="caja c-cierre">Activo</div><span class="f">→ Cancelar (Jefe de Taller) →</span>
+      <div class="caja c-rojo">Cancelado</div><span class="f">→ Reactivar →</span>
+      <div class="caja c-inicio">Nueva · Activo</div>
+    </div>
+    <div class="fila" style="margin-top:10px">
+      <div class="caja c-cierre">Activo</div><span class="f">→ Completar Facturación →</span>
+      <div class="caja c-recep">Terminado</div>
+    </div>
+  </div>
+  <ul>
+    <li><b>Inactivo</b> se pone a mano en el formulario, o en bloque desde la lista (<i>Acciones → Editar</i>).</li>
+    <li><b>Cancelar</b> (solo Jefe de Taller) anula el paso en curso. <b>Reactivar</b> regresa la orden a <i>Nueva</i> y conserva las horas trabajadas.</li>
+    <li>Se pueden agregar estatus propios (con su color) en el catálogo <b>Estatus Orden Taller</b>; los cuatro de arriba no se borran.</li>
+  </ul>
+</section>
+
+<!-- 12 -->
+<section id="quienpaga">
+  <h2>12. ¿Quién paga? (tipo de flujo)</h2>
+  <div class="diagrama">
+    <div class="titulo">A quién se le cobra y factura</div>
+    <svg viewBox="0 0 960 300" width="100%" role="img" aria-label="Particular: cliente paga todo. Agencia: la agencia paga todo. Aseguradora: la aseguradora paga los conceptos menos el deducible y el cliente paga el deducible.">
+      <defs>
+        <marker id="pt3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+      </defs>
+      <g font-size="14" text-anchor="middle">
+        <!-- Particular -->
+        <rect x="10" y="20" width="280" height="260" rx="14" fill="#fbfcfe" stroke="#d9e2ec"/>
+        <text x="150" y="48" font-weight="700" font-size="16">Particular</text>
+        <rect x="60" y="70" width="180" height="50" rx="10" fill="#ffedd5" stroke="#c2410c" stroke-width="2"/>
+        <text x="150" y="100" font-weight="600">Orden (todos los conceptos)</text>
+        <rect x="60" y="190" width="180" height="60" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+        <text x="150" y="216" font-weight="700">Cliente</text>
+        <text x="150" y="236" font-size="12">1 orden de venta · 1 factura</text>
+
+        <!-- Agencia -->
+        <rect x="340" y="20" width="280" height="260" rx="14" fill="#fbfcfe" stroke="#d9e2ec"/>
+        <text x="480" y="48" font-weight="700" font-size="16">Agencia</text>
+        <rect x="390" y="70" width="180" height="50" rx="10" fill="#ffedd5" stroke="#c2410c" stroke-width="2"/>
+        <text x="480" y="100" font-weight="600">Orden (todos los conceptos)</text>
+        <rect x="390" y="190" width="180" height="60" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+        <text x="480" y="216" font-weight="700">Agencia (cliente)</text>
+        <text x="480" y="236" font-size="12">puede facturar varias O.S. juntas</text>
+
+        <!-- Aseguradora -->
+        <rect x="670" y="20" width="280" height="260" rx="14" fill="#fbfcfe" stroke="#d9e2ec"/>
+        <text x="810" y="48" font-weight="700" font-size="16">Aseguradora</text>
+        <rect x="720" y="70" width="180" height="50" rx="10" fill="#ffedd5" stroke="#c2410c" stroke-width="2"/>
+        <text x="810" y="100" font-weight="600">Orden (todos los conceptos)</text>
+        <rect x="680" y="190" width="125" height="70" rx="10" fill="#ede9fe" stroke="#6d28d9" stroke-width="2"/>
+        <text x="742" y="215" font-weight="700">Aseguradora</text>
+        <text x="742" y="233" font-size="11.5">conceptos</text>
+        <text x="742" y="248" font-size="11.5">menos deducible</text>
+        <rect x="815" y="190" width="125" height="70" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+        <text x="877" y="215" font-weight="700">Cliente</text>
+        <text x="877" y="233" font-size="11.5">artículo</text>
+        <text x="877" y="248" font-size="11.5">DEDUCIBLE</text>
+      </g>
+      <g stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#pt3)">
+        <line x1="150" y1="122" x2="150" y2="186"/>
+        <line x1="480" y1="122" x2="480" y2="186"/>
+        <path d="M790,122 L745,186"/><path d="M830,122 L875,186"/>
+      </g>
+      <text x="810" y="160" font-size="12" text-anchor="middle" fill="#52606d">2 órdenes de venta · 2 facturas</text>
+    </svg>
+  </div>
+  <ul>
+    <li><b>Agencia</b>: la agencia es el cliente; el dueño del coche queda registrado en el Vehículo.
+        Para juntar varias órdenes en <b>una sola factura</b>: en la <b>lista</b> de órdenes marca dos o más órdenes del mismo cliente
+        (con su orden de venta enviada) y usa <i>Acciones → Facturar juntas</i>. Se crea la factura en borrador.</li>
+    <li><b>Aseguradora</b>: el deducible se captura <b>con IVA</b>. El sistema separa sola la parte de la aseguradora y la del cliente.</li>
+  </ul>
+</section>
+
+<!-- 13 -->
+<section id="documentos">
+  <h2>13. Cotización, orden de venta, cobro y factura</h2>
+  <p>Todo se crea desde el botón <kbd>Crear</kbd> de la orden. Los botones aparecen solo cuando tienen sentido
+     (p. ej. <i>Factura</i> aparece cuando ya hay orden de venta).</p>
+  <div class="diagrama">
+    <div class="titulo">Documentos de dinero</div>
+    <div class="fila">
+      <div class="caja c-hyp">Conceptos de la orden<small>de la valuación o capturados</small></div><span class="f">→</span>
+      <div class="caja c-recep">Cotización<small>Crear → Cotización</small></div><span class="f">→</span>
+      <div class="caja c-recep">Orden de venta<small>al enviarla: presupuesto aprobado</small></div><span class="f">→</span>
+      <div class="caja c-cierre">Cobro(s)<small>anticipo o pago</small></div><span class="f">→</span>
+      <div class="caja c-cierre">Factura<small>aplica los anticipos</small></div><span class="f">→</span>
+      <div class="caja c-mec">CFDI<small>timbrado SAT</small></div>
+    </div>
+    <p style="font-size:13px;color:#52606d;margin:12px 0 0">El cobro puede hacerse antes de la factura (anticipo contra la orden de venta) o después (pago contra la factura).</p>
+  </div>
+  <table>
+    <tr><th>Botón (Crear →)</th><th>Para qué</th></tr>
+    <tr><td>Cotización</td><td>Presupuesto al que paga, con los conceptos de la orden.</td></tr>
+    <tr><td>Orden de venta</td><td>Cuando el cliente acepta. Al enviarla se marca <i>Presupuesto aprobado</i>. En Aseguradora crea también la del deducible.</td></tr>
+    <tr><td>Cobro / Cobro aseguradora / Cobro deducible</td><td>Registra un pago (efectivo, tarjeta, transferencia, cheque).</td></tr>
+    <tr><td>Cobro dividido</td><td>Un pago con varias formas a la vez (p. ej. $20,000 tarjeta + $32,000 efectivo).</td></tr>
+    <tr><td>Factura</td><td>La factura de venta. Descarga del almacén los materiales, si los hay.</td></tr>
+    <tr><td>Consumo de materiales</td><td>Materiales usados en la orden que no se facturan aparte (para el costeo).</td></tr>
+  </table>
+  <div class="nota">No captures a mano el total, lo cobrado ni el saldo: la orden los <b>recalcula sola</b> cada vez que se envía
+    o cancela una factura o un cobro. El campo <b>Estado de cobro</b> muestra:
+    <span class="etiqueta e-gris">Sin venta</span> → <span class="etiqueta e-naranja">C X C</span> → <span class="etiqueta e-verde">Cobrado</span>.</div>
+  <div class="tip">Desde la cotización, orden de venta o factura, el botón <kbd>Orden de taller</kbd> te regresa a la orden.</div>
+</section>
+
+<!-- 14 -->
+<section id="banco">
+  <h2>14. Depósitos al banco y conciliación</h2>
+  <p>No todo el dinero llega directo al banco. El sistema lo maneja así:</p>
+  <div class="diagrama">
+    <div class="titulo">Camino del dinero hasta el banco</div>
+    <svg viewBox="0 0 960 270" width="100%" role="img" aria-label="Transferencia y cheque van directo al banco. Tarjeta va a Tarjetas por depositar y Efectivo a Caja; ambos pasan al banco con un Depósito Bancario. Luego se concilia con el estado de cuenta.">
+      <defs>
+        <marker id="pt4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+      </defs>
+      <g font-size="14" text-anchor="middle">
+        <rect x="10" y="20" width="170" height="50" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+        <text x="95" y="50" font-weight="600">Transferencia / cheque</text>
+        <rect x="10" y="110" width="170" height="50" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+        <text x="95" y="140" font-weight="600">Tarjeta</text>
+        <rect x="10" y="200" width="170" height="50" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+        <text x="95" y="230" font-weight="600">Efectivo</text>
+
+        <rect x="250" y="110" width="190" height="50" rx="10" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
+        <text x="345" y="140" font-weight="600">Tarjetas por depositar</text>
+        <rect x="250" y="200" width="190" height="50" rx="10" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
+        <text x="345" y="230" font-weight="600">Caja</text>
+
+        <rect x="500" y="150" width="190" height="60" rx="10" fill="#ffedd5" stroke="#c2410c" stroke-width="2"/>
+        <text x="595" y="176" font-weight="700">Depósito Bancario</text>
+        <text x="595" y="195" font-size="12">neto + comisión + IVA</text>
+
+        <rect x="750" y="20" width="190" height="60" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+        <text x="845" y="46" font-weight="700">Banco</text>
+        <text x="845" y="65" font-size="12">conciliar vs. estado de cuenta</text>
+      </g>
+      <g stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#pt4)">
+        <line x1="180" y1="45" x2="747" y2="45"/>
+        <line x1="180" y1="135" x2="247" y2="135"/>
+        <line x1="180" y1="225" x2="247" y2="225"/>
+        <path d="M440,135 L497,170"/><path d="M440,225 L497,192"/>
+        <path d="M690,170 L800,82"/>
+      </g>
+    </svg>
+  </div>
+  <h3>Hacer un depósito bancario</h3>
+  <ol class="pasos-num">
+    <li><b>Taller → Deposito Bancario → + Nuevo</b>. Elige el tipo: <b>Tarjetas</b> o <b>Efectivo</b>, y la fecha.</li>
+    <li>Botón <kbd>Traer cobros pendientes</kbd> y deja solo los cobros que incluye el depósito.</li>
+    <li>Captura el <b>monto depositado</b> (lo que llegó al banco). La diferencia se toma como comisión, separando el IVA acreditable.</li>
+    <li><kbd>Enviar</kbd>. Se crea el asiento contable y cada cobro queda marcado con su depósito.</li>
+  </ol>
+  <h3>Conciliación</h3>
+  <p>En ERPNext, <b>Bank Reconciliation Tool</b>: se concilian los cobros directos (transferencia/cheque) y los asientos de los depósitos
+     contra el estado de cuenta. Al conciliar, la <b>fecha de depósito</b> de cada cobro se llena sola; si se deshace la conciliación, se borra.</p>
+</section>
+
+<!-- 15 -->
+<section id="cfdi">
+  <h2>15. Factura electrónica CFDI 4.0</h2>
+  <div class="ojo"><b>Importante:</b> hoy la app CFDI trabaja con un <b>PAC simulado</b>: los timbres <b>no tienen validez fiscal</b>.
+    Sirve para practicar el proceso. Aún faltan el PAC real, el complemento de pago (para facturas PPD) y la factura global a público en general.</div>
+
+  <h3>Antes de facturar (una sola vez)</h3>
+  <div class="tarjetas">
+    <div class="tarjeta"><h4>Emisor CFDI</h4><ul>
+      <li>Nombre fiscal, régimen, CP de expedición, serie</li>
+      <li>Certificado CSD (.cer, .key y contraseña)</li>
+      <li>PAC y ambiente</li>
+      <li>Marcar <b>Activo</b> (y si quieres, <b>Timbrar al enviar</b>)</li></ul></div>
+    <div class="tarjeta"><h4>Cada cliente</h4><ul>
+      <li>RFC (Tax ID)</li>
+      <li>Nombre fiscal <b>sin</b> "S.A. de C.V."</li>
+      <li>Régimen fiscal y CP fiscal</li>
+      <li>Uso CFDI predeterminado</li></ul></div>
+    <div class="tarjeta"><h4>Artículos y unidades</h4><ul>
+      <li>Clave producto/servicio SAT</li>
+      <li>Objeto de impuesto (pestaña Tax)</li>
+      <li>Clave de unidad SAT en cada Unidad (UOM)</li></ul></div>
+  </div>
+
+  <h3>Timbrar una factura</h3>
+  <div class="diagrama">
+    <div class="titulo">Del sistema al SAT</div>
+    <div class="fila">
+      <div class="caja c-recep">Factura de venta<small>desde la orden</small></div><span class="f">→</span>
+      <div class="caja c-recep">Enviar</div><span class="f">→</span>
+      <div class="caja c-mec">CFDI → Timbrar<small>o automático al enviar</small></div><span class="f">→</span>
+      <div class="caja c-hyp">PAC<small>valida y sella</small></div><span class="f">→</span>
+      <div class="caja c-cierre">Timbrado<small>XML + UUID en la pestaña CFDI</small></div>
+    </div>
+  </div>
+  <p>Se guarda un <b>Comprobante CFDI</b> con el XML timbrado y el UUID queda en la factura. Si falta algún dato (RFC, régimen,
+     clave SAT…), el sistema dice cuál antes de timbrar; con <i>Timbrar al enviar</i> el error queda en la factura con estado <b>Error</b>.</p>
+
+  <h3>Estados del CFDI en la factura</h3>
+  <div class="diagrama">
+    <div class="fila">
+      <div class="caja c-inicio">Sin timbrar</div><span class="f">→</span>
+      <div class="caja c-cierre">Timbrado</div><span class="f">→</span>
+      <div class="caja c-cal">Cancelación en proceso<small>el receptor debe aceptar</small></div><span class="f">→</span>
+      <div class="caja c-rojo">Cancelado</div>
+    </div>
+    <div class="fila" style="margin-top:10px">
+      <div class="caja c-inicio">Sin timbrar</div><span class="f">→</span>
+      <div class="caja c-rojo">Error<small>corrige el dato y vuelve a timbrar</small></div>
+    </div>
+  </div>
+
+  <h3>Cancelar un CFDI</h3>
+  <ol class="pasos-num">
+    <li>En la factura: <kbd>CFDI → Cancelar CFDI</kbd>.</li>
+    <li>Elige el motivo del SAT:
+      <table>
+        <tr><th>Motivo</th><th>Cuándo</th></tr>
+        <tr><td>01</td><td>Se emitió con errores y <b>hay una factura que la sustituye</b> (pide el UUID de la nueva). Primero timbra la nueva.</td></tr>
+        <tr><td>02</td><td>Se emitió con errores y no hay factura que la sustituya.</td></tr>
+        <tr><td>03</td><td>No se llevó a cabo la operación.</td></tr>
+        <tr><td>04</td><td>Operación nominativa relacionada en una factura global.</td></tr>
+      </table>
+    </li>
+    <li>Cuando el CFDI ya está cancelado, ya puedes cancelar la factura en ERPNext.</li>
+  </ol>
+  <div class="ojo">Mientras el CFDI esté vigente, <b>ERPNext no deja cancelar la factura</b>. Cancela primero el CFDI.</div>
+  <p><b>Devoluciones / notas de crédito</b>: una factura de devolución (<i>Is Return</i>) se timbra como CFDI de <b>egreso</b> relacionado con la factura original.</p>
+</section>
+
+<!-- 16 -->
+<section id="reportes">
+  <h2>16. Reportes</h2>
+  <div class="tarjetas">
+    <div class="tarjeta"><h4>Cobranza Mensual</h4>
+      <p>Elige el periodo (desde/hasta). Muestra:</p>
+      <ul>
+        <li>Cobrado en el mes por agencia</li>
+        <li>Particulares y seguros (pagos divididos en un renglón)</li>
+        <li>Pagos de meses anteriores depositados en el periodo</li>
+        <li>Cuentas por cobrar por agencia y de particulares</li>
+        <li>Estéticas (facturas a agencias sin O.S.: ingreso, no cobranza)</li>
+        <li>Resumen por forma de pago</li>
+      </ul></div>
+    <div class="tarjeta"><h4>Rentabilidad Orden Taller</h4>
+      <p>Por orden: <b>ingresos</b> (facturas sin IVA) − <b>materiales</b> (salidas de almacén) − <b>mano de obra</b>
+         (horas de cada paso × costo por hora) = <b>margen</b>. Se puede filtrar por estatus.
+         Solo lo ven Jefe de Taller, Facturista y administradores.</p></div>
+  </div>
+</section>
+
+<!-- 17 -->
+<section id="faq">
+  <h2>17. Problemas frecuentes</h2>
+  <details><summary>No veo el botón para mover la orden</summary>
+    <p>El botón <kbd>Acciones</kbd> solo muestra lo que tu puesto puede hacer en el paso actual. Revisa en qué paso está la orden
+       y quién es el responsable (<a href="#roles">sección 3</a>), o pide al Jefe de Taller que lo mueva.</p></details>
+  <details><summary>"Carga y envía (aprueba) la valuación…"</summary>
+    <p>Falta la valuación aprobada para completar Recepción. <kbd>Crear → Valuación</kbd>, captura o lee el PDF y envíala.</p></details>
+  <details><summary>La valuación no se deja aprobar</summary>
+    <p>Las partidas no cuadran con la <i>Suma total sin IVA</i> del PDF de Audatex (tolerancia de $1). Revisa partidas faltantes o con descuento mal capturado.</p></details>
+  <details><summary>"Registra en el inventario las placas o el VIN…"</summary>
+    <p>Abre el inventario (<kbd>Ver → Inventario</kbd>), captura placas o VIN y envíalo.</p></details>
+  <details><summary>El VIN no se acepta</summary>
+    <p>Debe tener 17 caracteres y no llevar I, O ni Q (se confunden con 1 y 0). Si es de Norteamérica y el dígito verificador falla, casi siempre hay un carácter mal copiado.</p></details>
+  <details><summary>No me deja completar Cobro</summary>
+    <p>Todavía hay saldo (en Aseguradora: falta cobrar el deducible). Revisa <b>Saldo pendiente</b> en la sección <i>Presupuesto y cobro</i>.</p></details>
+  <details><summary>No me deja completar Facturación</summary>
+    <p>Las facturas de la orden deben estar <b>enviadas</b>. En Aseguradora son dos: la de la aseguradora y la del deducible.</p></details>
+  <details><summary>Necesito cambiar la valuación ya aprobada</summary>
+    <p>Cancela la valuación y usa <b>Modificar</b> para crear la nueva versión. Si ya hay orden de venta, los conceptos de la orden ya no se reemplazan solos con la nueva valuación.</p></details>
+  <details><summary>No puedo cancelar una factura</summary>
+    <p>Tiene un CFDI vigente. Cancela primero el CFDI (<kbd>CFDI → Cancelar CFDI</kbd>).</p></details>
+  <details><summary>Un coche está detenido esperando piezas</summary>
+    <p>Cambia el estatus a <span class="etiqueta e-gris">Inactivo</span>. La orden conserva su paso; al reanudar, regresa a Activo.</p></details>
+</section>
+
+<!-- 18 -->
+<section id="resumen">
+  <h2>18. Hoja rápida por puesto</h2>
+  <table>
+    <tr><th style="width:22%">Puesto</th><th>Lo que haces en el sistema</th></tr>
+    <tr><td>Asesor de Servicio</td><td>Abrir la orden · levantar inventario (fotos y firmas) · crear valuación · Crear → Cotización y Orden de venta · completar Recepción y Entrega (quién recibe y fecha).</td></tr>
+    <tr><td>Chofer</td><td>Levantar el inventario al recoger el coche y completar Recolección.</td></tr>
+    <tr><td>Hojalatero, Preparador, Pintor, Armador, Pulidor</td><td>Completar su paso al terminar; el siguiente puesto lo toma.</td></tr>
+    <tr><td>Mecánico</td><td>Capturar diagnóstico · reparar · describir hallazgo adicional (o anular el paso).</td></tr>
+    <tr><td>Almacenista</td><td>Surtir refacciones y completar el paso; registrar consumos de material.</td></tr>
+    <tr><td>Inspector de Calidad</td><td>Marcar el checklist y completar, o regresar la unidad al área que falló.</td></tr>
+    <tr><td>Lavador</td><td>Completar Lavado.</td></tr>
+    <tr><td>Cajero</td><td>Crear → Cobro (o Cobro dividido / deducible) · completar Cobro · depósitos bancarios.</td></tr>
+    <tr><td>Facturista</td><td>Crear → Factura · enviar · timbrar CFDI · completar Facturación · facturas de varias órdenes de agencia (Facturar juntas).</td></tr>
+    <tr><td>Jefe de Taller</td><td>Supervisar, mover cualquier paso, cancelar/reactivar, revisar rentabilidad y reglas.</td></tr>
+  </table>
+</section>
+
+<p style="text-align:center;color:#829ab1;font-size:13px">Manual de usuario · App Taller y CFDI México · ERPNext v16</p>
+</main>
+</div>
+</body>
+</html>
