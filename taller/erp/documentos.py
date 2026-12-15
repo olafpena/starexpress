@@ -580,6 +580,14 @@ def validar_fecha_deposito(doc, method=None):
 def al_cambiar_pago(doc, method=None):
     if frappe.flags.taller_limpieza:
         return
+    for orden in ordenes_del_pago(doc):
+        actualizar_orden(orden)
+
+
+def ordenes_del_pago(pago):
+    """Órdenes que cubre un Payment Entry (doc o nombre): las de sus órdenes de venta y
+    facturas, incluidas las de cada renglón de una factura de varias órdenes."""
+    doc = frappe.get_doc("Payment Entry", pago) if isinstance(pago, str) else pago
     ordenes = set()
     for ref in doc.references:
         if ref.reference_doctype in ("Sales Order", "Sales Invoice"):
@@ -590,8 +598,7 @@ def al_cambiar_pago(doc, method=None):
             # Factura de varias órdenes: el encabezado va vacío
             ordenes.update(frappe.get_all("Sales Invoice Item", pluck=CAMPO_ORDEN, distinct=True, filters={
                 "parent": ref.reference_name, "parenttype": "Sales Invoice", CAMPO_ORDEN: ["is", "set"]}))
-    for orden in ordenes:
-        actualizar_orden(orden)
+    return sorted(ordenes)
 
 
 def _campo_de_documento(doc, orden):

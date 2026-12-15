@@ -33,6 +33,7 @@ labels, commit-facing text and test names are in **Spanish**; keep it that way.
 | Estéticas | Agency invoices with no order (item `ESTETICA`), income but not collections |
 | Depósito Bancario | Moves card/cash receipts to the bank via a Journal Entry (net, commission, IVA acreditable) |
 | Conciliación | Bank reconciliation; Bank Transaction clearance date flows to `fecha_deposito` |
+| Estado de Cuenta Bancario | Uploaded bank statement PDF -> one Bank Transaction per line -> auto-matched to Payment Entry / Deposito Bancario JE; unmatched credits can become an order's Payment Entry |
 | Costeo | Per-order profitability: one Project per order, timesheets per step, stock consumption |
 | Deducible | Insurance deductible, captured with IVA, billed to the customer as item `DEDUCIBLE` |
 
@@ -42,7 +43,7 @@ labels, commit-facing text and test names are in **Spanish**; keep it that way.
 taller/
   hooks.py                 doc_events on ERPNext doctypes, doctype_js, extend_doctype_class, after_install
   patches.txt              [pre_model_sync] / [post_model_sync] patch list
-  patches/v0_N/            one folder per release (currently up to v0_13)
+  patches/v0_N/            one folder per release (currently up to v0_14)
   flujo/configuracion.py   SINGLE source of truth for the workflow: steps, sequences (FLUJOS,
                            FLUJOS_POR_ORDEN), states, roles, permissions, sample rules; instalar()
   flujo/pasos.py           steps child table + real hours;  flujo/reglas.py  rule engine
@@ -51,12 +52,15 @@ taller/
                            multi-order invoices (FacturaTaller), order amounts, CUSTOM FIELDS on ERPNext doctypes
   erp/configuracion_empresa.py  idempotent company setup: accounts, modes of payment, items, cost center, warehouse
   erp/costeo.py            Project, Timesheets, Stock Entry costing
-  erp/conciliacion.py      Bank Transaction hook;  erp/limpieza.py  delete all test data
+  erp/conciliacion.py      Deposito Bancario, Bank Transaction hook, statement matching (candidatos,
+                           conciliar_automaticamente, crear_cobro_de_movimiento)
+  erp/estado_cuenta_bbva.py  BBVA PDF statement reader (pdfplumber), validated against its own totals
+  erp/limpieza.py          delete all test data
   valuacion/audatex.py     Audatex PDF parser;  vehiculo/vin.py  VIN check digit + prefill
   fotos.py                 forces shop photos/signatures private, thumbnails
   public/js/               vin.js, fotos.js, documentos_erp.js (attached via doctype_js)
   taller/doctype/          app DocTypes (JSON + py + js)
-  taller/report/           cobranza_mensual, rentabilidad_orden_taller (Script Reports)
+  taller/report/           cobranza_mensual, conciliacion_bancaria, rentabilidad_orden_taller (Script Reports)
   taller/workspace/, workspace_sidebar/, desktop_icon/   Desk navigation (synced on migrate)
   tests/regresion.py       end-to-end regression suite
 docker/                    local ERPNext stack (compose.yml, Containerfile, README.md)

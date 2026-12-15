@@ -46,6 +46,7 @@ CONDICION_VEHICULO = "inventario and (inventario.placas or inventario.vin)"
 DOCTYPE_VEHICULO = "Vehiculo Taller"
 DOCTYPE_VALUACION = "Valuacion Taller"
 DOCTYPE_DEPOSITO = "Deposito Bancario"
+DOCTYPE_ESTADO_CUENTA = "Estado de Cuenta Bancario"
 DOCTYPE_ESTATUS = "Estatus Orden Taller"
 DOCTYPE_INVENTARIO = "Inventario"
 DOCTYPE_ZONA = "Zona de Carroceria"
@@ -707,12 +708,17 @@ def asignar_permisos():
         for ptype in ptypes:
             update_permission_property(DOCTYPE_ESTATUS, rol, 0, ptype, 1)
 
-    # Depósitos bancarios (taller/erp/conciliacion.py): los registran facturación y el jefe
+    # Depósitos y estados de cuenta bancarios (taller/erp/conciliacion.py): facturación y el jefe
     for rol in ("Facturista", ROL_SUPERVISOR):
         if frappe.db.exists("Role", rol):
             add_permission(DOCTYPE_DEPOSITO, rol, 0)
             for ptype in ["read", "write", "create", "submit", "cancel", "amend", "report", "print", "export"]:
                 update_permission_property(DOCTYPE_DEPOSITO, rol, 0, ptype, 1)
+            # Estados de cuenta del banco: cargarlos y conciliar (crear los movimientos
+            # bancarios pide además los permisos de Bank Transaction, p. ej. rol Accounts User)
+            add_permission(DOCTYPE_ESTADO_CUENTA, rol, 0)
+            for ptype in ["read", "write", "create", "report", "print", "export"]:
+                update_permission_property(DOCTYPE_ESTADO_CUENTA, rol, 0, ptype, 1)
 
     # Valuación: la carga y aprueba recepción; el jefe además cancela y modifica
     for rol in roles():

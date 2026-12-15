@@ -159,7 +159,7 @@ def leer_pdf(valuacion):
 
     archivo = frappe.get_doc("File", {"file_url": doc.archivo_pdf})
     try:
-        datos = audatex.leer_pdf(archivo.get_content())
+        datos = audatex.leer_pdf(archivo.get_content(encodings=[]))  # binario, sin decodificar
     except audatex.ErrorValuacion as e:
         frappe.throw(str(e), title=_("No se pudo leer la valuación"))
     except Exception:

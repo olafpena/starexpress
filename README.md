@@ -197,6 +197,53 @@ Total, cobrado, saldo, facturas y *Facturado* se recalculan solos al enviar o ca
 documentos. Las reglas usan esos campos: Cobro pide saldo en cero y Facturación pide las
 facturas enviadas.
 
+### Conciliación bancaria
+
+Cómo llega cada cobro al banco (`taller/erp/conciliacion.py`): transferencia y cheque entran
+directo a **Banco**; las tarjetas entran a la cuenta puente *Tarjetas por depositar* y el
+efectivo a **Caja**, y un **Depósito Bancario** pasa al banco lo que la terminal liquida (neto
+de comisión e IVA) o el efectivo que se deposita.
+
+Cada mes se carga el estado de cuenta en **Taller > Estado de cuenta bancario**:
+
+1. Elige la **Cuenta bancaria** (Bank Account de ERPNext, ligada a la cuenta contable del
+   banco) y adjunta el **PDF de BBVA**. Al guardar se leen los movimientos (fecha, código,
+   descripción, ordenante, referencia, O.S. si viene en la referencia) y se comprueban contra
+   los totales y saldos del propio estado de cuenta; si no cuadran, el archivo se rechaza.
+   Cada movimiento trae un **Tipo** (Tarjetas, Efectivo, Transferencia, Cheque, Comisión
+   bancaria, Otro cargo, Otro abono) que se puede corregir antes del paso 2.
+2. **Crear movimientos y conciliar**: crea un *Bank Transaction* por movimiento (subir el
+   mismo PDF otra vez no los duplica) y cruza cada uno contra lo registrado:
+
+   | Movimiento del banco | Se cruza con |
+   |---|---|
+   | Liquidación de la terminal (GETNET...) | Depósito Bancario de tarjetas con ese monto neto |
+   | Depósito en efectivo | Depósito Bancario de efectivo, o un cobro que entró directo a Banco |
+   | SPEI, depósito de tercero, cheque | Cobros (Payment Entry) que entraron a Banco: uno, o varios del mismo cliente que suman el abono |
+   | Cargo | Pagos o asientos que salieron de Banco |
+
+   Cada candidato tiene un puntaje: importe exacto, cercanía de fechas, tipo, la O.S. o la
+   referencia del cobro dentro de la descripción del banco (`OS 420` = `OT-2026-00420`) y el
+   nombre del ordenante contra el del cliente. Si hay uno claro se concilia solo, igual que
+   en *Bank Reconciliation Tool*, y la fecha de conciliación pasa a la **fecha de depósito**
+   del cobro. Si no, el renglón queda *Con sugerencia* o *Sin conciliar*.
+3. Lo pendiente se resuelve con **Conciliar este movimiento** (en el renglón o desde el
+   reporte): elegir un candidato, o **crear el cobro** de una orden con saldo (la de la O.S.
+   de la referencia o la que debe ese monto) con la fecha, la referencia y el monto del
+   banco, ya conciliado. Las liquidaciones de la terminal no crean cobros: se registran con
+   un Depósito Bancario. Lo conciliado o deshecho en *Bank Reconciliation Tool* también se
+   refleja en el estado de cuenta.
+
+El reporte **Conciliacion Bancaria** (cuenta y periodo) lista los movimientos del banco con
+su estado, con qué se conciliaron y sus O.S., los cobros y depósitos registrados que el banco
+todavía no muestra (en tránsito) y el saldo del banco contra el saldo en libros.
+
+Para conciliar, el usuario necesita además del rol del taller (Facturista o Jefe de Taller) un
+rol contable de ERPNext, p. ej. **Accounts User**: los movimientos son *Bank Transaction*.
+
+Las comisiones y otros cargos sin documento se registran con las reglas de *Bank
+Transaction Rule* o desde *Bank Reconciliation Tool* de ERPNext.
+
 ### Costeo (fase 2)
 
 Cada orden crea un **Project** (centro de costo *Taller*) y todo lo que genera lleva ese
@@ -232,6 +279,7 @@ compañía) o las que pases en `cuentas`:
 bench --site <sitio> execute taller.erp.configuracion_empresa.configurar --kwargs "{'company': 'Mi Taller'}"
 ```
 
+También así quedan anotadas la compañía, las cuentas y la fecha en *Configuración Taller*.
 Si falta alguna cuenta, el mensaje lista todas las que hay que elegir. Revísalas con tu contador.
 
 ### Borrar los datos de prueba
@@ -291,6 +339,8 @@ taller/
 │   ├── configuracion_empresa.py  # fase 0: compañía, cuentas, catálogo, costos por hora
 │   ├── costeo.py                 # fase 2: proyecto, timesheets, consumos, margen
 │   ├── limpieza.py               # borrar los datos de prueba del taller
+│   ├── conciliacion.py           # depósitos bancarios, cruce del estado de cuenta, fecha de depósito
+│   ├── estado_cuenta_bbva.py     # lector del PDF del estado de cuenta de BBVA
 │   └── documentos.py             # cotización, orden de venta, factura, cobro
 ├── vehiculo/
 │   └── vin.py                    # dígito verificador y prellenado con ultravin
@@ -319,4 +369,9 @@ revierte, así que no deja datos:
 bench --site <sitio> execute taller.tests.regresion.correr --kwargs "{'pdf': '/ruta/VALUACION.pdf'}"
 ```
 
-Sin `pdf` se omite el caso del PDF de Audatex.
+Sin `pdf` se omite el caso del PDF de Audatex. Con `estados` (rutas de PDF de BBVA) también
+se leen estados de cuenta reales y se crean sus movimientos, sin dejar datos:
+
+```bash
+bench --site <sitio> execute taller.tests.regresion.correr --kwargs "{'estados': ['/ruta/BBVA_Sep.pdf', '/ruta/BBVA_Oct.pdf']}"
+```

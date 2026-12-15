@@ -22,3 +22,5 @@ taller.patches.v0_12.vehiculo_al_inventario
 taller.patches.v0_13.cobranza
 taller.patches.v0_13.formas_de_pago_y_esteticas
 taller.patches.v0_13.conciliacion
+taller.patches.v0_14.estado_de_cuenta
+taller.patches.v0_14.registrar_configuracion

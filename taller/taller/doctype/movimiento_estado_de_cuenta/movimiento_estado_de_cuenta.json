@@ -1,0 +1,191 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Taller",
+ "name": "Movimiento Estado de Cuenta",
+ "modified": "2026-12-15 18:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "field_order": [
+  "fecha",
+  "tipo",
+  "descripcion",
+  "contraparte",
+  "concepto",
+  "referencia",
+  "numero_os",
+  "column_break_importes",
+  "abono",
+  "cargo",
+  "saldo",
+  "codigo",
+  "fecha_liquidacion",
+  "sec_conciliacion",
+  "movimiento_bancario",
+  "estado",
+  "documentos",
+  "ordenes",
+  "sugerencia",
+  "column_break_texto",
+  "texto",
+  "id_movimiento"
+ ],
+ "fields": [
+  {
+   "fieldname": "fecha",
+   "fieldtype": "Date",
+   "label": "Fecha",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "tipo",
+   "fieldtype": "Select",
+   "label": "Tipo",
+   "options": "\nTarjetas\nEfectivo\nTransferencia\nCheque\nComisión bancaria\nOtro cargo\nOtro abono",
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "Cómo llegó el dinero; decide contra qué se cruza. Se puede corregir antes de crear los movimientos."
+  },
+  {
+   "fieldname": "descripcion",
+   "fieldtype": "Data",
+   "label": "Descripción del banco",
+   "in_list_view": 1,
+   "columns": 3,
+   "read_only": 1
+  },
+  {
+   "fieldname": "contraparte",
+   "fieldtype": "Data",
+   "label": "Ordenante / contraparte",
+   "read_only": 1
+  },
+  {
+   "fieldname": "concepto",
+   "fieldtype": "Data",
+   "label": "Concepto",
+   "read_only": 1
+  },
+  {
+   "fieldname": "referencia",
+   "fieldtype": "Data",
+   "label": "Referencia",
+   "read_only": 1
+  },
+  {
+   "fieldname": "numero_os",
+   "fieldtype": "Data",
+   "label": "O.S. en la referencia",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_importes",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "abono",
+   "fieldtype": "Currency",
+   "label": "Abono",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "cargo",
+   "fieldtype": "Currency",
+   "label": "Cargo",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "saldo",
+   "fieldtype": "Currency",
+   "label": "Saldo",
+   "read_only": 1
+  },
+  {
+   "fieldname": "codigo",
+   "fieldtype": "Data",
+   "label": "Código del banco",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fecha_liquidacion",
+   "fieldtype": "Date",
+   "label": "Fecha de liquidación",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_conciliacion",
+   "fieldtype": "Section Break",
+   "label": "Conciliación"
+  },
+  {
+   "fieldname": "movimiento_bancario",
+   "fieldtype": "Link",
+   "label": "Movimiento bancario",
+   "options": "Bank Transaction",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "estado",
+   "fieldtype": "Select",
+   "label": "Estado",
+   "options": "\nSin conciliar\nCon sugerencia\nParcial\nConciliado",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "documentos",
+   "fieldtype": "Small Text",
+   "label": "Conciliado con",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "ordenes",
+   "fieldtype": "Small Text",
+   "label": "Órdenes",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sugerencia",
+   "fieldtype": "Small Text",
+   "label": "Sugerencia",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "column_break_texto",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "texto",
+   "fieldtype": "Small Text",
+   "label": "Texto completo del banco",
+   "read_only": 1
+  },
+  {
+   "fieldname": "id_movimiento",
+   "fieldtype": "Data",
+   "label": "Id del movimiento",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
+  }
+ ],
+ "permissions": [],
+ "states": [],
+ "links": [],
+ "istable": 1,
+ "editable_grid": 0
+}

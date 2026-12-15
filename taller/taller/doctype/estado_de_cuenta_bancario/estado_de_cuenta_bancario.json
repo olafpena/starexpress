@@ -1,0 +1,263 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Taller",
+ "name": "Estado de Cuenta Bancario",
+ "modified": "2026-12-15 18:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "field_order": [
+  "cuenta_bancaria",
+  "archivo",
+  "company",
+  "titulo",
+  "column_break_periodo",
+  "banco",
+  "numero_cuenta",
+  "desde",
+  "hasta",
+  "sec_saldos",
+  "saldo_inicial",
+  "total_abonos",
+  "num_abonos",
+  "column_break_saldos",
+  "saldo_final",
+  "total_cargos",
+  "num_cargos",
+  "sec_movimientos",
+  "movimientos",
+  "sec_resumen",
+  "conciliados",
+  "con_sugerencia",
+  "sin_conciliar",
+  "column_break_resumen",
+  "abonos_conciliados",
+  "abonos_pendientes",
+  "ultima_conciliacion"
+ ],
+ "fields": [
+  {
+   "fieldname": "cuenta_bancaria",
+   "fieldtype": "Link",
+   "label": "Cuenta bancaria",
+   "options": "Bank Account",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "La cuenta bancaria de ERPNext (Bank Account) a la que corresponde el estado de cuenta."
+  },
+  {
+   "fieldname": "archivo",
+   "fieldtype": "Attach",
+   "label": "Estado de cuenta (PDF)",
+   "reqd": 1,
+   "description": "El PDF que descargas de BBVA net cash. Al guardar se leen los movimientos y se comprueban contra los totales del banco."
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Compañía",
+   "options": "Company",
+   "read_only": 1,
+   "fetch_from": "cuenta_bancaria.company"
+  },
+  {
+   "fieldname": "titulo",
+   "fieldtype": "Data",
+   "label": "Título",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_periodo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "banco",
+   "fieldtype": "Data",
+   "label": "Banco",
+   "read_only": 1
+  },
+  {
+   "fieldname": "numero_cuenta",
+   "fieldtype": "Data",
+   "label": "No. de cuenta",
+   "read_only": 1
+  },
+  {
+   "fieldname": "desde",
+   "fieldtype": "Date",
+   "label": "Desde",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "hasta",
+   "fieldtype": "Date",
+   "label": "Hasta",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "sec_saldos",
+   "fieldtype": "Section Break",
+   "label": "Saldos y totales del banco",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "saldo_inicial",
+   "fieldtype": "Currency",
+   "label": "Saldo inicial",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_abonos",
+   "fieldtype": "Currency",
+   "label": "Depósitos / abonos",
+   "read_only": 1
+  },
+  {
+   "fieldname": "num_abonos",
+   "fieldtype": "Int",
+   "label": "Número de abonos",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_saldos",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "saldo_final",
+   "fieldtype": "Currency",
+   "label": "Saldo final",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_cargos",
+   "fieldtype": "Currency",
+   "label": "Retiros / cargos",
+   "read_only": 1
+  },
+  {
+   "fieldname": "num_cargos",
+   "fieldtype": "Int",
+   "label": "Número de cargos",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_movimientos",
+   "fieldtype": "Section Break",
+   "label": "Movimientos"
+  },
+  {
+   "fieldname": "movimientos",
+   "fieldtype": "Table",
+   "label": "Movimientos",
+   "options": "Movimiento Estado de Cuenta"
+  },
+  {
+   "fieldname": "sec_resumen",
+   "fieldtype": "Section Break",
+   "label": "Conciliación"
+  },
+  {
+   "fieldname": "conciliados",
+   "fieldtype": "Int",
+   "label": "Conciliados",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "con_sugerencia",
+   "fieldtype": "Int",
+   "label": "Con sugerencia",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sin_conciliar",
+   "fieldtype": "Int",
+   "label": "Sin conciliar",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_resumen",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "abonos_conciliados",
+   "fieldtype": "Currency",
+   "label": "Abonos conciliados",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "abonos_pendientes",
+   "fieldtype": "Currency",
+   "label": "Abonos sin conciliar",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "ultima_conciliacion",
+   "fieldtype": "Datetime",
+   "label": "Último cruce",
+   "read_only": 1,
+   "no_copy": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1,
+   "share": 1,
+   "email": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1,
+   "share": 1,
+   "email": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1,
+   "share": 1,
+   "email": 1
+  }
+ ],
+ "states": [],
+ "links": [],
+ "autoname": "format:EDC-{YYYY}-{#####}",
+ "naming_rule": "Expression (old style)",
+ "track_changes": 1,
+ "title_field": "titulo",
+ "show_title_field_in_link": 1,
+ "search_fields": "cuenta_bancaria,desde",
+ "sort_field": "desde",
+ "sort_order": "DESC"
+}

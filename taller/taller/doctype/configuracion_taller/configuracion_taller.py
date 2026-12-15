@@ -1,7 +1,6 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import now_datetime
 
 from taller.erp import configuracion_empresa
 
@@ -33,11 +32,9 @@ class ConfiguracionTaller(Document):
         """Corre configuracion_empresa.configurar con la compañía y las cuentas elegidas."""
         frappe.only_for("System Manager")
         self.save()
-        cuentas = configuracion_empresa.configurar(
+        configuracion_empresa.configurar(
             self.company, {clave: self.get(campo) for campo, clave in CAMPOS_CUENTA.items()})
-        if not self.cuenta_tarjetas:
-            self.db_set("cuenta_tarjetas", cuentas.get("tarjetas"))
-        self.db_set("configurado_el", now_datetime())
+        self.reload()  # configurar() anota las cuentas y la fecha
         return _("Compañía {0} configurada para el taller.").format(self.company)
 
 

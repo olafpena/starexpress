@@ -6,9 +6,11 @@ hace rollback de todo, así que no queda ningún documento ni movimiento.
 
     bench --site <sitio> execute taller.tests.regresion.correr
     bench --site <sitio> execute taller.tests.regresion.correr --kwargs "{'pdf': '/ruta/VALUACION.pdf'}"
+    bench --site <sitio> execute taller.tests.regresion.correr --kwargs "{'estados': ['/ruta/BBVA_Sep.pdf']}"
 
 Requiere la compañía configurada (taller.erp.configuracion_empresa.configurar).
-El caso de Audatex solo corre si se pasa la ruta de un PDF de valuación.
+El caso de Audatex solo corre si se pasa la ruta de un PDF de valuación, y el de los
+estados de cuenta reales si se pasan las rutas de PDF de BBVA.
 """
 
 import base64
@@ -826,6 +828,348 @@ def deposito_de_efectivo_y_conciliacion_bancaria():
     verifica(not frappe.db.get_value("Payment Entry", transferencia, "deposito_por_conciliacion"), "captura manual")
 
 
+def cuenta_bancaria_de_prueba(numero="0120042323"):
+    """Bank Account de ERPNext sobre la cuenta contable del banco del taller."""
+    company = frappe.defaults.get_global_default("company")
+    banco = frappe.get_cached_doc("Configuracion Taller").cuenta_banco or frappe.get_cached_value(
+        "Company", company, "default_bank_account")
+    # ERPNext admite una sola Bank Account por cuenta contable: se reutiliza si ya existe
+    existente = frappe.db.get_value("Bank Account", {"account": banco})
+    if existente:
+        frappe.db.set_value("Bank Account", existente, "bank_account_no", numero)
+        return frappe.get_doc("Bank Account", existente)
+    if not frappe.db.exists("Bank", "REG BBVA"):
+        frappe.get_doc({"doctype": "Bank", "bank_name": "REG BBVA"}).insert()
+    return frappe.get_doc({"doctype": "Bank Account", "account_name": f"REG BBVA {frappe.generate_hash(length=4)}",
+                           "bank": "REG BBVA", "account": banco, "is_company_account": 1, "company": company,
+                           "bank_account_no": numero}).insert()
+
+
+def movimiento_bancario(cuenta, monto, descripcion, tipo=None, fecha=None, contraparte=None, cargo=False):
+    bt = frappe.get_doc({
+        "doctype": "Bank Transaction", "date": fecha or nowdate(), "bank_account": cuenta.name, "company": cuenta.company,
+        "deposit": 0 if cargo else monto, "withdrawal": monto if cargo else 0, "description": descripcion,
+        "reference_number": descripcion[:30], "transaction_type": tipo, "bank_party_name": contraparte,
+        "currency": frappe.get_cached_value("Company", cuenta.company, "default_currency")}).insert()
+    bt.submit()
+    return bt
+
+
+def cobro_por_transferencia(o, monto, referencia="REG"):
+    return frappe.get_doc("Payment Entry", documentos.crear_pagos_divididos(o.name, [
+        {"forma_pago": "Wire Transfer", "monto": monto, "referencia": referencia}])[0])
+
+
+def orden_vendida(nombre_cliente="Cliente Banco", conceptos=None):
+    o = orden(cliente=cliente(nombre_cliente), conceptos=conceptos or [{"item_code": "MO-HOJ", "qty": 20}])
+    enviar("Sales Order", documentos.crear_ordenes_venta(o.name)[0])
+    o.reload()
+    return o
+
+
+@caso
+def lectura_de_estado_de_cuenta_validaciones():
+    from decimal import Decimal
+
+    from taller.erp import estado_cuenta_bbva as bbva
+
+    mov = lambda **k: {"fecha": nowdate(), "codigo": k.pop("codigo", "T20"), "descripcion": k.pop("descripcion", ""),
+                       "detalle": k.pop("detalle", []), "cargo": Decimal(k.pop("cargo", 0)),
+                       "abono": Decimal(k.pop("abono", 0)), "saldo": k.pop("saldo", None)}
+    verifica(bbva.clasificar(mov(abono="100", descripcion="SPEI RECIBIDOSANTANDER",
+                                 detalle=["x", "y", "z", "GETNET MEXICO SERVICIOS DE ADQUIRENCIA S"])) == bbva.TIPO_TARJETAS,
+             "una liquidación de GETNET es de tarjetas")
+    verifica(bbva.clasificar(mov(abono="100", codigo="AA7", descripcion="DEPOSITO EFECTIVO PRACTIC")) == bbva.TIPO_EFECTIVO,
+             "practicaja es efectivo")
+    verifica(bbva.clasificar(mov(abono="100", codigo="W02", descripcion="DEPOSITO DE TERCERO")) == bbva.TIPO_TRANSFERENCIA,
+             "depósito de tercero es transferencia")
+    verifica(bbva.clasificar(mov(abono="100", codigo="M97", descripcion="DEPOSITO CHEQUE BBVA")) == bbva.TIPO_CHEQUE, "cheque")
+    verifica(bbva.clasificar(mov(cargo="20", codigo="C47", descripcion="EMISION LIBRAMIE CHQ")) == bbva.TIPO_COMISION,
+             "comisión")
+    for texto, os_ in (("OS 420 CARLOS GALARC", "420"), ("4282621OS482 EDGAR", "482"), ("0S 936 VERONICA", "936"),
+                       ("BNET 1553395771 OS 904 STEVEN", "904"), ("PAGO MANTTO AUTO", None)):
+        m = bbva.RE_OS.search(texto)
+        verifica((m.group(1) if m else None) == os_, f"O.S. de {texto!r}: {m and m.group(1)}")
+    estado = {"saldo_inicial": Decimal("1000"), "saldo_final": Decimal("1080"), "total_abonos": Decimal("100"),
+              "total_cargos": Decimal("20"), "num_abonos": 1, "num_cargos": 1,
+              "movimientos": [mov(abono="100", saldo=Decimal("1100")), mov(cargo="20", codigo="C47", saldo=Decimal("1080"))]}
+    bbva.validar(estado)
+    estado["total_abonos"] = Decimal("99")
+    try:
+        bbva.validar(estado)
+        raise Fallo("un estado de cuenta que no cuadra debe rechazarse")
+    except bbva.ErrorEstadoDeCuenta as e:
+        verifica("abonos suman" in str(e), str(e))
+
+
+@caso
+def cruce_automatico_con_cobros_y_depositos():
+    from taller.erp import conciliacion
+
+    cuenta = cuenta_bancaria_de_prueba()
+    # SPEI de un cliente: un solo cobro por ese monto -> se concilia solo
+    o1 = orden_vendida("Romero Cardenas")
+    pe1 = cobro_por_transferencia(o1, 7000, "TRF-AUDI")
+    bt1 = movimiento_bancario(cuenta, 7000, "SPEI RECIBIDOBANORTE 0260907reparacion Audi", "Transferencia",
+                              contraparte="MA PUEBLITO PATRICIA ROMERO CARDENAS")
+    # Dos cobros del mismo monto: la O.S. en la referencia del banco decide
+    o2, o3 = orden_vendida("Galarza"), orden_vendida("Sanchez")
+    pe2, pe3 = cobro_por_transferencia(o2, 2500), cobro_por_transferencia(o3, 2500)
+    bt2 = movimiento_bancario(cuenta, 2500, f"DEPOSITO DE TERCERO OS {o3.name.rsplit('-', 1)[-1]} EMILIO",
+                              "Transferencia")
+    # Liquidación de la terminal -> Deposito Bancario de tarjetas
+    o4 = orden_vendida("Tarjeta")
+    tarjeta = documentos.crear_pagos_divididos(o4.name, [{"forma_pago": "Credit Card", "monto": 1000, "referencia": "T"}])
+    dep = deposito("Tarjetas", tarjeta, 965, cuenta_comisiones=cuenta_de_prueba("Expense"))
+    dep.submit()
+    bt3 = movimiento_bancario(cuenta, 965, "SPEI RECIBIDOSANTANDER GETNET MEXICO SERVICIOS DE ADQUIRENCIA", "Tarjetas",
+                              contraparte="GETNET MEXICO SERVICIOS DE ADQUIRENCIA S")
+    # Una agencia paga dos cobros en un solo abono: queda como sugerencia
+    agencia = cliente(f"Toyomotors {frappe.generate_hash(length=4)}", "Agencia")
+    a1, a2 = orden_con_venta(agencia, [{"item_code": "MO-HOJ", "qty": 3}]), orden_con_venta(agencia, [{"item_code": "MO-PINT", "qty": 5}])
+    pa1, pa2 = cobro_por_transferencia(a1, 1111.11), cobro_por_transferencia(a2, 2222.22)
+    bt4 = movimiento_bancario(cuenta, 3333.33, "SPEI RECIBIDOBAJIO TOTS HYP SERV STAREXPRESS", "Transferencia",
+                              contraparte="TOYOMOTORS DE POLANCO S DE RL")
+    # Abono sin nada registrado
+    bt5 = movimiento_bancario(cuenta, 123.45, "DEPOSITO EN EFECTIVO", "Efectivo")
+
+    r = conciliacion.conciliar_automaticamente([bt2.name, bt1.name, bt3.name, bt4.name, bt5.name])
+    verifica(r[bt1.name].estado == conciliacion.ESTADO_CONCILIADO and pe1.name in r[bt1.name].documentos,
+             f"SPEI: {r[bt1.name]}")
+    verifica(str(frappe.db.get_value("Payment Entry", pe1.name, "fecha_deposito")) == nowdate(),
+             "la conciliación automática no puso la fecha de depósito")
+    verifica(r[bt2.name].estado == conciliacion.ESTADO_CONCILIADO and pe3.name in r[bt2.name].documentos
+             and o3.name in r[bt2.name].ordenes, f"la O.S. de la referencia debía elegir {pe3.name}: {r[bt2.name]}")
+    verifica(not frappe.db.get_value("Payment Entry", pe2.name, "clearance_date"), "el otro cobro de 2,500 quedó conciliado")
+    verifica(r[bt3.name].estado == conciliacion.ESTADO_CONCILIADO and dep.journal_entry in r[bt3.name].documentos,
+             f"terminal: {r[bt3.name]}")
+    # La puente de tarjetas también es tipo Bank: el taller pone la fecha al asiento y al depósito
+    verifica(frappe.db.get_value("Deposito Bancario", dep.name, "fecha_conciliacion")
+             and frappe.db.get_value("Journal Entry", dep.journal_entry, "clearance_date"), "el depósito no quedó conciliado")
+    verifica(r[bt4.name].estado == conciliacion.ESTADO_SUGERIDO and pa1.name in r[bt4.name].sugerencia
+             and pa2.name in r[bt4.name].sugerencia, f"agencia: {r[bt4.name]}")
+    verifica(r[bt5.name].estado == conciliacion.ESTADO_PENDIENTE, f"abono sin registro: {r[bt5.name]}")
+    from erpnext.accounts.doctype.bank_transaction.bank_transaction import unreconcile_transaction
+    unreconcile_transaction(bt3.name)
+    verifica(not frappe.db.get_value("Deposito Bancario", dep.name, "fecha_conciliacion")
+             and not frappe.db.get_value("Journal Entry", dep.journal_entry, "clearance_date"),
+             "al deshacer la conciliación de la terminal se limpia el depósito")
+
+    # La sugerencia se concilia a mano (como desde el diálogo)
+    candidato = conciliacion.opciones_de_movimiento(bt4.name)["candidatos"][0]
+    conciliacion.conciliar_movimiento(bt4.name, candidato["vouchers"])
+    verifica(frappe.db.get_value("Bank Transaction", bt4.name, "status") == "Reconciled"
+             and frappe.db.get_value("Payment Entry", pa2.name, "clearance_date"), "no se concilió la sugerencia")
+
+
+@caso
+def cobro_desde_movimiento_bancario():
+    from taller.erp import conciliacion
+
+    cuenta = cuenta_bancaria_de_prueba()
+    o = orden_vendida("Valencia")
+    saldo = flt(o.saldo_pendiente)
+    bt = movimiento_bancario(cuenta, 500, f"DEPOSITO EFECTIVO PRACTIC OS {o.name.rsplit('-', 1)[-1]} ADRIAN VALENC",
+                             "Efectivo", fecha=add_to_date(nowdate(), days=-1))
+    sugeridas = [s["name"] for s in conciliacion.ordenes_sugeridas(bt.name)]
+    verifica(o.name in sugeridas, f"la orden de la referencia no se sugirió: {sugeridas}")
+    verifica(o.name in conciliacion.estado_del_movimiento(bt.name).sugerencia, "falta la sugerencia de crear el cobro")
+    pe = conciliacion.crear_cobro_de_movimiento(bt.name, o.name)
+    pago = frappe.db.get_value("Payment Entry", pe, ["paid_to", "posting_date", "mode_of_payment", "received_amount",
+                                                    "clearance_date", "fecha_deposito"], as_dict=True)
+    verifica(pago.paid_to == cuenta.account and str(pago.posting_date) == str(bt.date) and pago.mode_of_payment == "Cash"
+             and flt(pago.received_amount) == 500 and str(pago.clearance_date) == str(bt.date)
+             and str(pago.fecha_deposito) == str(bt.date), f"cobro creado: {pago}")
+    o.reload()
+    verifica(abs(flt(o.saldo_pendiente) - (saldo - 500)) < 0.01, f"saldo de la orden {o.saldo_pendiente} (antes {saldo})")
+    bloquea(lambda: conciliacion.crear_cobro_de_movimiento(bt.name, o.name), "no es un abono pendiente")
+    terminal = movimiento_bancario(cuenta, 100, "GETNET MEXICO SERVICIOS DE ADQUIRENCIA", "Tarjetas")
+    bloquea(lambda: conciliacion.crear_cobro_de_movimiento(terminal.name, o.name), "Depósito Bancario")
+
+
+@caso
+def estado_de_cuenta_bancario_y_reporte():
+    from taller.erp import conciliacion
+    from taller.taller.report.conciliacion_bancaria.conciliacion_bancaria import execute
+
+    cuenta = cuenta_bancaria_de_prueba()
+    o = orden_vendida("Bennetts")
+    pe = cobro_por_transferencia(o, 2840, "BENNETTS")
+    # Los renglones ya vienen capturados: el archivo no se lee (la lectura del PDF se prueba aparte)
+    archivo = frappe.get_doc({"doctype": "File", "file_name": "REG-estado.txt", "is_private": 1,
+                              "content": b"prueba"}).insert()
+    filas = [
+        {"fecha": nowdate(), "tipo": "Transferencia", "descripcion": "SPEI RECIBIDOBANAMEX", "contraparte": "OSCAR BENNETTS",
+         "concepto": "0141126Oscar Bennetts", "abono": 2840, "texto": "SPEI RECIBIDOBANAMEX 0141126Oscar Bennetts",
+         "id_movimiento": "REG-1"},
+        {"fecha": nowdate(), "tipo": "Comisión bancaria", "descripcion": "EMISION LIBRAMIE CHQ", "cargo": 20,
+         "texto": "EMISION LIBRAMIE CHQ", "id_movimiento": "REG-2"},
+    ]
+    edc = frappe.get_doc({"doctype": "Estado de Cuenta Bancario", "cuenta_bancaria": cuenta.name, "archivo": archivo.file_url,
+                          "banco": "BBVA", "numero_cuenta": "0120042323", "desde": nowdate(), "hasta": nowdate(),
+                          "movimientos": filas}).insert()
+    resultado = edc.procesar()
+    edc.reload()
+    verifica(resultado["creados"] == 2 and all(m.movimiento_bancario for m in edc.movimientos), f"movimientos {resultado}")
+    verifica(edc.movimientos[0].estado == conciliacion.ESTADO_CONCILIADO and pe.name in edc.movimientos[0].documentos
+             and o.name in edc.movimientos[0].ordenes, f"renglón del SPEI: {edc.movimientos[0].as_dict()}")
+    verifica(edc.conciliados == 1 and edc.sin_conciliar == 1 and flt(edc.abonos_conciliados) == 2840, "resumen")
+    verifica(edc.procesar()["creados"] == 0, "volver a procesar no debe duplicar movimientos")
+    bloquea(lambda: frappe.get_doc({"doctype": "Estado de Cuenta Bancario", "cuenta_bancaria": cuenta.name,
+                                    "archivo": archivo.file_url, "desde": nowdate(), "hasta": nowdate(),
+                                    "numero_cuenta": "0120042323", "movimientos": filas}).insert(), "ya está cargado")
+    bloquea(lambda: frappe.get_doc({"doctype": "Estado de Cuenta Bancario", "cuenta_bancaria": cuenta.name,
+                                    "archivo": archivo.file_url, "desde": add_to_date(nowdate(), days=-40),
+                                    "hasta": add_to_date(nowdate(), days=-35), "numero_cuenta": "999999",
+                                    "movimientos": filas}).insert(), "número")
+
+    # Deshacer la conciliación en ERPNext se refleja en el renglón
+    from erpnext.accounts.doctype.bank_transaction.bank_transaction import unreconcile_transaction
+    unreconcile_transaction(edc.movimientos[0].movimiento_bancario)
+    verifica(frappe.db.get_value("Movimiento Estado de Cuenta", edc.movimientos[0].name, "estado")
+             != conciliacion.ESTADO_CONCILIADO, "el renglón no se actualizó al deshacer la conciliación")
+
+    _c, datos, _m, _g, tarjetas = execute({"cuenta_bancaria": cuenta.name, "desde": nowdate(), "hasta": nowdate()})
+    movs = [d for d in datos if d.get("movimiento")]
+    verifica(len(movs) == 2, f"el reporte debe listar los 2 movimientos: {movs}")
+    verifica(any(pe.name in (d.get("descripcion") or "") or pe.name in (d.get("sugerencia") or "") for d in datos),
+             "el cobro debe aparecer como sugerencia o en tránsito")
+    tarjeta = {t["label"]: t["value"] for t in tarjetas}
+    verifica(flt(tarjeta["Abonos del banco"]) == 2840, f"tarjetas del reporte {tarjeta}")
+
+
+def pdf_bbva(movimientos, saldo_inicial=1000):
+    """PDF con el acomodo del estado de cuenta de BBVA (columnas por posición) y datos ficticios.
+    movimientos: [(codigo, descripcion, [detalle], cargo, abono)], todos del 10 de septiembre."""
+    from weasyprint import HTML
+
+    piezas, y = [], 40
+    izq = lambda x, y, t: piezas.append(f'<div style="left:{x}pt;top:{y}pt">{t}</div>')
+    der = lambda x, y, t: piezas.append(f'<div style="right:{612 - x}pt;top:{y}pt">{t}</div>')
+    dinero = lambda v: f"{v:,.2f}"
+    cargos, abonos = [m[3] for m in movimientos if m[3]], [m[4] for m in movimientos if m[4]]
+    final = saldo_inicial + sum(abonos) - sum(cargos)
+    for texto in ("Estado de Cuenta BBVA", "Periodo DEL 01/09/2026 AL 30/09/2026", "No. de Cuenta 0120042323",
+                  f"Saldo Inicial {dinero(saldo_inicial)}", f"Saldo Final {dinero(final)}"):
+        izq(20, y, texto)
+        y += 20
+    y += 20
+    izq(20, y, "OPER")
+    izq(55, y, "LIQ")
+    for x, texto in ((400, "CARGOS"), (460, "ABONOS"), (525, "OPERACIÓN"), (595, "LIQUIDACIÓN")):
+        der(x, y, texto)
+    for codigo, descripcion, detalle, cargo, abono in movimientos:
+        y += 24
+        izq(20, y, "10/SEP")
+        izq(55, y, "10/SEP")
+        izq(90, y, codigo)
+        izq(115, y, descripcion)
+        der(400 if cargo else 460, y, dinero(cargo or abono))
+        for renglon in detalle:
+            y += 11
+            izq(115, y, renglon)
+    y += 30
+    izq(20, y, "Total de Movimientos")
+    for texto in (f"TOTAL IMPORTE CARGOS {dinero(sum(cargos))} TOTAL MOVIMIENTOS CARGOS {len(cargos)}",
+                  f"TOTAL IMPORTE ABONOS {dinero(sum(abonos))} TOTAL MOVIMIENTOS ABONOS {len(abonos)}"):
+        y += 20
+        izq(20, y, texto)
+    return HTML(string="<style>@page{size:612pt 792pt;margin:0}div{position:absolute;white-space:nowrap;"
+                       "font:8pt sans-serif}</style>" + "".join(piezas)).write_pdf()
+
+
+@caso
+def estado_de_cuenta_desde_pdf():
+    """PDF -> renglones -> Bank Transaction -> cruce; borrarlo y volver a cargarlo no duplica."""
+    from taller.erp import conciliacion
+
+    cuenta = cuenta_bancaria_de_prueba()
+    contenido = pdf_bbva([
+        ("T20", "SPEI RECIBIDOBANORTE", ["0260907reparacion OS 777777 Ref. 0012345678", "00072180012345678901",
+                                         "RASTREO123", "PEÑA MUÑOZ"], 0, 2840.5),
+        ("AA7", "DEPOSITO EFECTIVO PRACTIC", ["Ref. 998877"], 0, 300),
+        ("C47", "EMISION LIBRAMIE CHQ", [], 20, 0)])
+
+    def cargar(datos=contenido):
+        f = frappe.get_doc({"doctype": "File", "file_name": f"reg_{frappe.generate_hash(length=6)}.pdf",
+                            "is_private": 1, "content": datos}).insert()
+        return frappe.get_doc({"doctype": "Estado de Cuenta Bancario", "cuenta_bancaria": cuenta.name,
+                               "archivo": f.file_url}).insert()
+
+    edc = cargar()
+    leido = [(str(m.fecha), m.tipo, flt(m.abono), flt(m.cargo)) for m in edc.movimientos]
+    verifica(leido == [("2026-09-10", "Transferencia", 2840.5, 0), ("2026-09-10", "Efectivo", 300, 0),
+                       ("2026-09-10", "Comisión bancaria", 0, 20)], f"renglones del PDF: {leido}")
+    spei = edc.movimientos[0]
+    verifica(spei.contraparte == "PEÑA MUÑOZ" and spei.referencia == "0012345678" and spei.numero_os == "777777",
+             f"SPEI: {spei.contraparte} / {spei.referencia} / {spei.numero_os}")
+    verifica(flt(edc.saldo_final) == 4120.5 and edc.num_abonos == 2 and edc.num_cargos == 1, "encabezado del PDF")
+    r = edc.procesar()
+    verifica(r["creados"] == 3 and r["sin_conciliar"] == 3, f"{r}")
+    viejos = [m.movimiento_bancario for m in edc.movimientos]
+
+    edc.reload()
+    edc.delete()
+    verifica(all(frappe.db.get_value("Bank Transaction", v, "docstatus") == 2 for v in viejos),
+             "al borrar el estado de cuenta se cancelan sus movimientos")
+    otra = cargar()
+    verifica(otra.procesar()["creados"] == 3, "volver a cargarlo debe crear los movimientos")
+    vigentes = frappe.db.count("Bank Transaction", {"bank_account": cuenta.name, "docstatus": 1,
+                                                    "date": "2026-09-10"})
+    verifica(vigentes == 3, f"movimientos vigentes {vigentes}")
+    verifica(otra.movimientos[0].estado == conciliacion.ESTADO_PENDIENTE, "sin cobro registrado queda pendiente")
+
+    # El archivo llega al lector byte por byte (File.get_content intenta decodificarlo como texto)
+    from unittest.mock import patch
+    crudo = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n" + frappe.generate_hash().encode()
+    texto = frappe.get_doc({"doctype": "File", "file_name": "reg_estado.txt", "is_private": 1, "content": crudo}).insert()
+    nuevo = frappe.get_doc({"doctype": "Estado de Cuenta Bancario", "cuenta_bancaria": cuenta.name, "archivo": texto.file_url})
+    with patch("taller.erp.estado_cuenta_bbva.leer_estado_de_cuenta",
+               return_value={"numero_cuenta": "0120042323", "movimientos": []}) as lector:
+        nuevo.leer_archivo()
+    verifica(lector.call_args.args[0] == crudo, f"el PDF se alteró al leerlo: {lector.call_args.args[0][:20]!r}")
+    texto = frappe.get_doc({"doctype": "File", "file_name": "reg_no_pdf.txt", "is_private": 1, "content": b"hola"}).insert()
+    bloquea(lambda: frappe.get_doc({"doctype": "Estado de Cuenta Bancario", "cuenta_bancaria": cuenta.name,
+                                    "archivo": texto.file_url}).insert(), "no es un PDF")
+
+
+@caso
+def configurar_deja_registro():
+    """configurar() desde la terminal también queda en Configuracion Taller: los parches se
+    basan en configurado_el para volver a correrlo."""
+    from taller.erp import configuracion_empresa as ce
+    from taller.patches.v0_14 import registrar_configuracion as parche
+
+    company = frappe.defaults.get_global_default("company")
+    usadas = parche.cuentas_en_uso(company)
+    verifica(all(usadas.get(k) for k in ce.CUENTAS_SUGERIDAS), f"cuentas en uso {usadas}")
+    frappe.db.set_single_value("Configuracion Taller", {"configurado_el": None, "cuenta_banco": None})
+    ce.registrar_configuracion(company, usadas)
+    c = frappe.get_single("Configuracion Taller")
+    verifica(c.configurado_el and c.company == company and c.cuenta_banco == usadas["banco"], "no quedó registro")
+
+
+def estados_de_cuenta_reales(rutas):
+    """Con los PDF de BBVA reales: se leen, cuadran y se crean sus movimientos sin duplicar."""
+    from taller.erp import estado_cuenta_bbva as bbva
+
+    cuenta = None
+    for ruta in rutas:
+        contenido = open(ruta, "rb").read()
+        leido = bbva.leer_estado_de_cuenta(contenido)
+        verifica(len(leido["movimientos"]) == leido["num_abonos"] + leido["num_cargos"], f"{ruta}: movimientos")
+        cuenta = cuenta or cuenta_bancaria_de_prueba(leido["numero_cuenta"])
+        archivo = frappe.get_doc({"doctype": "File", "file_name": ruta.rsplit("/", 1)[-1], "is_private": 1,
+                                  "content": contenido}).insert()
+        edc = frappe.get_doc({"doctype": "Estado de Cuenta Bancario", "cuenta_bancaria": cuenta.name,
+                              "archivo": archivo.file_url}).insert()
+        verifica(len(edc.movimientos) == len(leido["movimientos"]) and flt(edc.saldo_final) == flt(leido["saldo_final"]),
+                 f"{ruta}: {len(edc.movimientos)} renglones")
+        r = edc.procesar()
+        verifica(r["creados"] == len(edc.movimientos), f"{ruta}: {r}")
+        print(f"   {ruta.rsplit('/', 1)[-1]}: {len(edc.movimientos)} movimientos, {r}")
+
+
 @caso
 def costeo_y_reporte():
     recibir_inventario("CONS-LIJA", 20, 12)
@@ -1347,15 +1691,18 @@ def uno(nombre):
         frappe.db.rollback()
 
 
-def correr(pdf=None):
+def correr(pdf=None, estados=None):
     global ALMACEN
     archivos_antes = archivos_en_disco()
     frappe.set_user("Administrator")
     frappe.get_doc("User", "Administrator").add_roles(conf.ROL_SUPERVISOR)
     from taller.erp.configuracion_empresa import almacen_predeterminado
     ALMACEN = almacen_predeterminado()
-    casos = list(CASOS) + ([lambda: valuacion_audatex(pdf)] if pdf else [])
-    nombres = [c.__name__ for c in CASOS] + (["valuacion_audatex"] if pdf else [])
+    estados = [estados] if isinstance(estados, str) else (estados or [])
+    casos = list(CASOS) + ([lambda: valuacion_audatex(pdf)] if pdf else []) \
+        + ([lambda: estados_de_cuenta_reales(estados)] if estados else [])
+    nombres = [c.__name__ for c in CASOS] + (["valuacion_audatex"] if pdf else []) \
+        + (["estados_de_cuenta_reales"] if estados else [])
 
     resultados = []
     try:

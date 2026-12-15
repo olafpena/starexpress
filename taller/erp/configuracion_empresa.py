@@ -266,9 +266,20 @@ def configurar(company=None, cuentas=None):
     frappe.db.set_single_value("Projects Settings", "ignore_employee_time_overlap", 1)
     frappe.db.set_single_value("Projects Settings", "ignore_user_time_overlap", 1)
 
+    registrar_configuracion(company, elegidas)
     frappe.db.commit()
     print(f"Compañía {company} configurada para el taller.")
     return elegidas
+
+
+def registrar_configuracion(company, cuentas):
+    """Anota en Configuracion Taller la compañía, sus cuentas y la fecha, también cuando se
+    configura desde la terminal: los parches usan `configurado_el` para volver a correr esto."""
+    from taller.taller.doctype.configuracion_taller.configuracion_taller import CAMPOS_CUENTA
+
+    valores = {campo: cuentas.get(clave) for campo, clave in CAMPOS_CUENTA.items()}
+    frappe.db.set_single_value("Configuracion Taller", {
+        "company": company, **valores, "configurado_el": frappe.utils.now_datetime()})
 
 
 def asignar_almacen_predeterminado(company, almacen):

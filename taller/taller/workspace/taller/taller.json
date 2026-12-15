@@ -64,7 +64,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Ventas",
-   "link_count": 8,
+   "link_count": 10,
    "onboard": 0,
    "type": "Card Break"
   },
@@ -121,10 +121,30 @@
   {
    "hidden": 0,
    "is_query_report": 0,
+   "label": "Estado de cuenta bancario",
+   "link_count": 0,
+   "link_to": "Estado de Cuenta Bancario",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
    "label": "Conciliación bancaria",
    "link_count": 0,
    "link_to": "Bank Reconciliation Tool",
    "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Reporte de conciliación",
+   "link_count": 0,
+   "link_to": "Conciliacion Bancaria",
+   "link_type": "Report",
    "onboard": 0,
    "type": "Link"
   },
