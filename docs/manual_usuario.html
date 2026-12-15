@@ -125,13 +125,14 @@
   <div class="grupo">Dinero</div>
   <a href="#quienpaga">12. ¿Quién paga?</a>
   <a href="#documentos">13. Cotización, venta, factura, cobro</a>
-  <a href="#banco">14. Depósitos y conciliación</a>
+  <a href="#banco">14. Depósitos al banco</a>
+  <a href="#conciliacion">15. Estado de cuenta y conciliación</a>
   <div class="grupo">Facturación electrónica</div>
-  <a href="#cfdi">15. CFDI 4.0: timbrar y cancelar</a>
+  <a href="#cfdi">16. CFDI 4.0: timbrar y cancelar</a>
   <div class="grupo">Consultas</div>
-  <a href="#reportes">16. Reportes</a>
-  <a href="#faq">17. Problemas frecuentes</a>
-  <a href="#resumen">18. Hoja rápida por puesto</a>
+  <a href="#reportes">17. Reportes</a>
+  <a href="#faq">18. Problemas frecuentes</a>
+  <a href="#resumen">19. Hoja rápida por puesto</a>
 </nav>
 
 <main>
@@ -205,7 +206,7 @@
     <tr><td>Inspector de Calidad</td><td>Control de calidad / Control de calidad y ruta</td></tr>
     <tr><td>Lavador</td><td>Lavado</td></tr>
     <tr><td>Cajero</td><td>Cobro</td></tr>
-    <tr><td>Facturista</td><td>Facturación (cierra la orden) y timbrado CFDI</td></tr>
+    <tr><td>Facturista</td><td>Facturación (cierra la orden) y timbrado CFDI. También depósitos bancarios y conciliación.</td></tr>
     <tr><td>Jefe de Taller</td><td>Todo, más Cancelar / Reactivar. Ve el costeo.</td></tr>
   </table>
 </section>
@@ -617,7 +618,7 @@
 
 <!-- 14 -->
 <section id="banco">
-  <h2>14. Depósitos al banco y conciliación</h2>
+  <h2>14. Depósitos al banco</h2>
   <p>No todo el dinero llega directo al banco. El sistema lo maneja así:</p>
   <div class="diagrama">
     <div class="titulo">Camino del dinero hasta el banco</div>
@@ -663,14 +664,109 @@
     <li>Captura el <b>monto depositado</b> (lo que llegó al banco). La diferencia se toma como comisión, separando el IVA acreditable.</li>
     <li><kbd>Enviar</kbd>. Se crea el asiento contable y cada cobro queda marcado con su depósito.</li>
   </ol>
-  <h3>Conciliación</h3>
-  <p>En ERPNext, <b>Bank Reconciliation Tool</b>: se concilian los cobros directos (transferencia/cheque) y los asientos de los depósitos
-     contra el estado de cuenta. Al conciliar, la <b>fecha de depósito</b> de cada cobro se llena sola; si se deshace la conciliación, se borra.</p>
+  <p>Los depósitos los registran <b>Facturista</b> o <b>Jefe de Taller</b>. El siguiente paso es compararlos con el banco:
+     ver <a href="#conciliacion">sección 15</a>.</p>
+</section>
+
+<!-- 15 -->
+<section id="conciliacion">
+  <h2>15. Estado de cuenta y conciliación</h2>
+  <p><b>Conciliar</b> es comprobar que cada movimiento del banco corresponde a un cobro, depósito o pago registrado en el sistema.
+     Subes el PDF del banco y el sistema hace la mayor parte del cruce; tú resuelves lo que quede pendiente.</p>
+
+  <div class="diagrama">
+    <div class="titulo">La conciliación del mes</div>
+    <div class="fila">
+      <div class="caja c-recep">1. Registrar<small>cobros y depósitos del mes</small></div><span class="f">→</span>
+      <div class="caja c-recep">2. Subir el PDF<small>estado de cuenta BBVA</small></div><span class="f">→</span>
+      <div class="caja c-hyp">3. Crear movimientos<br>y conciliar<small>cruce automático</small></div><span class="f">→</span>
+      <div class="caja c-cal">4. Resolver<br>pendientes<small>elegir o crear cobro</small></div><span class="f">→</span>
+      <div class="caja c-cierre">5. Revisar reporte<small>banco contra libros</small></div>
+    </div>
+  </div>
+
+  <h3>Antes de empezar (una sola vez)</h3>
+  <ul>
+    <li>El usuario debe ser <b>Facturista</b> o <b>Jefe de Taller</b> y tener además el rol <b>Accounts User</b>. Lo asigna el administrador.</li>
+    <li>Debe existir la <b>Cuenta bancaria</b> (<i>Bank Account</i>) del taller, marcada como cuenta de la compañía,
+        ligada a su cuenta contable y con el número de cuenta del banco.</li>
+    <li>Si la terminal cobra comisión, en <b>Configuración Taller</b> deben estar las cuentas de comisiones bancarias y de IVA acreditable.</li>
+  </ul>
+
+  <h3>Cargar el estado de cuenta</h3>
+  <ol class="pasos-num">
+    <li>Registra primero los <b>depósitos bancarios</b> de tarjetas y efectivo (<a href="#banco">sección 14</a>).
+        Si faltan, el sistema no tendrá con qué cruzarlos.</li>
+    <li>Ve a <b>Taller → Estado de cuenta bancario → + Nuevo</b>.</li>
+    <li>Elige la <b>Cuenta bancaria</b> y adjunta el <b>PDF original de BBVA</b> (no una foto ni un escaneo).</li>
+    <li><kbd>Guardar</kbd>. El sistema lee los movimientos y comprueba que sumen lo mismo que dice el banco. Si no cuadran, rechaza el archivo.</li>
+    <li>Revisa la columna <b>Tipo</b> (Tarjetas, Efectivo, Transferencia, Cheque…). Si alguno está mal, corrígelo <b>antes</b> de continuar.</li>
+    <li>Presiona <kbd>Crear movimientos y conciliar</kbd>. Al terminar verás cuántos quedaron conciliados y cuántos pendientes.</li>
+  </ol>
+
+  <h3>Con qué se cruza cada movimiento</h3>
+  <table>
+    <tr><th>En el banco</th><th>En el sistema</th></tr>
+    <tr><td>Pago de la terminal (GETNET, etc.)</td><td>Depósito bancario de <b>Tarjetas</b> con ese monto neto</td></tr>
+    <tr><td>Depósito en efectivo</td><td>Depósito bancario de <b>Efectivo</b></td></tr>
+    <tr><td>Transferencia (SPEI) o cheque</td><td>Cobro de la orden; pueden ser varios cobros del mismo cliente</td></tr>
+    <tr><td>Cargo (salida de dinero)</td><td>Pago o asiento que salió de esa cuenta</td></tr>
+  </table>
+  <div class="tip"><b>Tip:</b> pide a los clientes que escriban el número de orden en su transferencia, por ejemplo <b>OS 420</b>.
+    El sistema lo reconoce y encuentra la orden mucho más fácil.</div>
+
+  <h3>Qué significa cada estado</h3>
+  <table>
+    <tr><th style="width:24%">Estado</th><th>Qué significa</th><th>Qué hacer</th></tr>
+    <tr><td><span class="etiqueta e-verde">Conciliado</span></td><td>Ya está ligado con su documento.</td><td>Nada.</td></tr>
+    <tr><td><span class="etiqueta e-azul">Parcial</span></td><td>Solo una parte del monto está ligada.</td><td>Conciliar el resto.</td></tr>
+    <tr><td><span class="etiqueta e-naranja">Con sugerencia</span></td><td>Hay una o más coincidencias posibles, pero el sistema no está seguro.</td><td>Revisar la sugerencia y elegir.</td></tr>
+    <tr><td><span class="etiqueta e-rojo">Sin conciliar</span></td><td>No se encontró nada parecido.</td><td>Registrar lo que falta.</td></tr>
+  </table>
+
+  <h3>Resolver un pendiente</h3>
+  <p>Abre el renglón y presiona <kbd>Conciliar este movimiento</kbd>. También puedes usar <kbd>Conciliar</kbd> desde el reporte.</p>
+  <div class="diagrama">
+    <div class="titulo">¿Qué hago con un movimiento pendiente?</div>
+    <div class="fila">
+      <div class="caja c-recep">El cobro ya está<br>registrado</div><span class="f">→</span>
+      <div class="caja c-cierre">Elegirlo en "Conciliar con"</div>
+    </div>
+    <div class="fila" style="margin-top:10px">
+      <div class="caja c-cal">Es de una orden, pero<br>nadie capturó el cobro</div><span class="f">→</span>
+      <div class="caja c-cierre">Crear cobro de la orden<small>con fecha y monto del banco; queda conciliado</small></div>
+    </div>
+    <div class="fila" style="margin-top:10px">
+      <div class="caja c-hyp">Es un pago<br>de la terminal</div><span class="f">→</span>
+      <div class="caja c-cierre">Registrar el Depósito bancario<small>de tarjetas</small></div><span class="f">→</span>
+      <div class="caja c-cierre">Volver a cruzar</div>
+    </div>
+    <div class="fila" style="margin-top:10px">
+      <div class="caja c-inicio">Es una comisión<br>u otro cargo</div><span class="f">→</span>
+      <div class="caja c-cierre">Registrarlo en<br>Conciliación bancaria<small>Bank Reconciliation Tool</small></div>
+    </div>
+  </div>
+  <ul>
+    <li>En órdenes de <b>Aseguradora</b>, marca <i>Es el deducible</i> si el pago es del cliente y no de la aseguradora.</li>
+    <li>Si registras algo después, regresa al estado de cuenta y presiona <kbd>Volver a cruzar</kbd>. No duplica movimientos.</li>
+    <li>Al conciliar, la <b>fecha de depósito</b> del cobro se llena sola, salvo que ya la hayan capturado a mano.</li>
+  </ul>
+  <div class="ojo"><b>Antes de crear un cobro</b>, confirma que no esté ya registrado con otro monto o fecha. Si lo está, lo duplicarías.</div>
+
+  <h3>Reporte de conciliación</h3>
+  <p>En <b>Taller → Reporte de conciliación</b>, o desde el estado de cuenta en <kbd>Ver → Reporte de conciliación</kbd>.
+     Elige la cuenta bancaria y las fechas; con <b>Solo pendientes</b> ves únicamente lo que falta. Muestra:</p>
+  <ul>
+    <li><b>Movimientos del banco</b>: su estado, con qué se conciliaron y de qué órdenes son.</li>
+    <li><b>En tránsito</b>: cobros y depósitos registrados que el banco todavía no muestra.</li>
+    <li><b>Saldo según el banco, saldo en libros y su diferencia</b>. Para ver el saldo del banco, la fecha <i>Hasta</i> debe ser
+        la misma en que termina el estado de cuenta.</li>
+  </ul>
 </section>
 
 <!-- 15 -->
 <section id="cfdi">
-  <h2>15. Factura electrónica CFDI 4.0</h2>
+  <h2>16. Factura electrónica CFDI 4.0</h2>
   <div class="ojo"><b>Importante:</b> hoy la app CFDI trabaja con un <b>PAC simulado</b>: los timbres <b>no tienen validez fiscal</b>.
     Sirve para practicar el proceso. Aún faltan el PAC real, el complemento de pago (para facturas PPD) y la factura global a público en general.</div>
 
@@ -740,7 +836,7 @@
 
 <!-- 16 -->
 <section id="reportes">
-  <h2>16. Reportes</h2>
+  <h2>17. Reportes</h2>
   <div class="tarjetas">
     <div class="tarjeta"><h4>Cobranza Mensual</h4>
       <p>Elige el periodo (desde/hasta). Muestra:</p>
@@ -752,6 +848,9 @@
         <li>Estéticas (facturas a agencias sin O.S.: ingreso, no cobranza)</li>
         <li>Resumen por forma de pago</li>
       </ul></div>
+    <div class="tarjeta"><h4>Reporte de conciliación</h4>
+      <p>Compara los movimientos del banco con lo registrado y muestra lo que falta por conciliar.
+         Se explica en la <a href="#conciliacion">sección 15</a>.</p></div>
     <div class="tarjeta"><h4>Rentabilidad Orden Taller</h4>
       <p>Por orden: <b>ingresos</b> (facturas sin IVA) − <b>materiales</b> (salidas de almacén) − <b>mano de obra</b>
          (horas de cada paso × costo por hora) = <b>margen</b>. Se puede filtrar por estatus.
@@ -761,7 +860,7 @@
 
 <!-- 17 -->
 <section id="faq">
-  <h2>17. Problemas frecuentes</h2>
+  <h2>18. Problemas frecuentes</h2>
   <details><summary>No veo el botón para mover la orden</summary>
     <p>El botón <kbd>Acciones</kbd> solo muestra lo que tu puesto puede hacer en el paso actual. Revisa en qué paso está la orden
        y quién es el responsable (<a href="#roles">sección 3</a>), o pide al Jefe de Taller que lo mueva.</p></details>
@@ -781,13 +880,22 @@
     <p>Cancela la valuación y usa <b>Modificar</b> para crear la nueva versión. Si ya hay orden de venta, los conceptos de la orden ya no se reemplazan solos con la nueva valuación.</p></details>
   <details><summary>No puedo cancelar una factura</summary>
     <p>Tiene un CFDI vigente. Cancela primero el CFDI (<kbd>CFDI → Cancelar CFDI</kbd>).</p></details>
+  <details><summary>El sistema rechaza el estado de cuenta</summary>
+    <p>Revisa el mensaje. <b>"No es un PDF"</b>: descarga el archivo original desde BBVA. <b>"No cuadra"</b>: el PDF puede estar incompleto;
+       descárgalo otra vez. <b>"Ya está cargado"</b>: ese periodo ya existe; abre el que está en la lista.
+       <b>Número de cuenta distinto</b>: elegiste otra cuenta bancaria. Si un PDF original sigue sin cuadrar, avisa al administrador.</p></details>
+  <details><summary>No tengo permiso para crear movimientos y conciliar</summary>
+    <p>Además de Facturista o Jefe de Taller, tu usuario necesita el rol <b>Accounts User</b>. Pídelo al administrador.</p></details>
+  <details><summary>Los pagos de la terminal quedan sin conciliar</summary>
+    <p>Falta el <b>Depósito bancario</b> de tarjetas, o su monto no es igual al que llegó al banco, o las fechas tienen más de 7 días
+       de diferencia. Corrígelo y presiona <kbd>Volver a cruzar</kbd>.</p></details>
   <details><summary>Un coche está detenido esperando piezas</summary>
     <p>Cambia el estatus a <span class="etiqueta e-gris">Inactivo</span>. La orden conserva su paso; al reanudar, regresa a Activo.</p></details>
 </section>
 
 <!-- 18 -->
 <section id="resumen">
-  <h2>18. Hoja rápida por puesto</h2>
+  <h2>19. Hoja rápida por puesto</h2>
   <table>
     <tr><th style="width:22%">Puesto</th><th>Lo que haces en el sistema</th></tr>
     <tr><td>Asesor de Servicio</td><td>Abrir la orden · levantar inventario (fotos y firmas) · crear valuación · Crear → Cotización y Orden de venta · completar Recepción y Entrega (quién recibe y fecha).</td></tr>
@@ -797,9 +905,9 @@
     <tr><td>Almacenista</td><td>Surtir refacciones y completar el paso; registrar consumos de material.</td></tr>
     <tr><td>Inspector de Calidad</td><td>Marcar el checklist y completar, o regresar la unidad al área que falló.</td></tr>
     <tr><td>Lavador</td><td>Completar Lavado.</td></tr>
-    <tr><td>Cajero</td><td>Crear → Cobro (o Cobro dividido / deducible) · completar Cobro · depósitos bancarios.</td></tr>
-    <tr><td>Facturista</td><td>Crear → Factura · enviar · timbrar CFDI · completar Facturación · facturas de varias órdenes de agencia (Facturar juntas).</td></tr>
-    <tr><td>Jefe de Taller</td><td>Supervisar, mover cualquier paso, cancelar/reactivar, revisar rentabilidad y reglas.</td></tr>
+    <tr><td>Cajero</td><td>Crear → Cobro (o Cobro dividido / deducible) · completar Cobro.</td></tr>
+    <tr><td>Facturista</td><td>Crear → Factura · enviar · timbrar CFDI · completar Facturación · facturas de varias órdenes de agencia (Facturar juntas) · depósitos bancarios · cargar el estado de cuenta y conciliar.</td></tr>
+    <tr><td>Jefe de Taller</td><td>Supervisar, mover cualquier paso, cancelar/reactivar, revisar rentabilidad, conciliación y reglas.</td></tr>
   </table>
 </section>
 
