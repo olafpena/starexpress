@@ -1852,6 +1852,15 @@ def borrar_archivos_huerfanos(antes):
     return borrados
 
 
+def desactivar_emisores():
+    """Apaga el Emisor CFDI dentro de la transacción: el resultado no depende de que el sitio ya timbre.
+
+    Los clientes de prueba no tienen datos fiscales; los casos de CFDI activan su emisor con preparar_cfdi().
+    """
+    if frappe.db.exists("DocType", "Emisor CFDI"):
+        frappe.db.set_value("Emisor CFDI", {"activo": 1}, "activo", 0, update_modified=False)
+
+
 def uno(nombre):
     """Corre un solo caso con traceback completo (para depurar)."""
     global ALMACEN
@@ -1859,6 +1868,7 @@ def uno(nombre):
     from taller.erp.configuracion_empresa import almacen_predeterminado
     ALMACEN = almacen_predeterminado()
     try:
+        desactivar_emisores()
         globals()[nombre]()
         print("OK")
     finally:
@@ -1880,6 +1890,7 @@ def correr(pdf=None, estados=None):
 
     resultados = []
     try:
+        desactivar_emisores()
         for nombre, funcion in zip(nombres, casos):
             frappe.db.savepoint("regresion")
             frappe.local.message_log = []
