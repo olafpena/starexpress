@@ -643,6 +643,106 @@ def cfdi_en_la_orden():
 
 
 @caso
+def complemento_de_pago():
+    """Cobros de facturas PPD: complemento de pago por parcialidad, en orden, y su cancelación."""
+    if "cfdi_mx" not in frappe.get_installed_apps() or not frappe.db.exists("DocType", "Documento Pagado CFDI"):
+        return
+    from cfdi_mx import timbrado
+    from cfdi_mx.comprobante import xml40
+
+    def estado(pe):
+        return frappe.db.get_value("Payment Entry", pe.name, "estado_cfdi")
+
+    def renglones(pe):
+        c = frappe.get_doc("Comprobante CFDI", frappe.db.get_value("Payment Entry", pe.name, "comprobante_cfdi"))
+        verifica(c.tipo == "P" and c.xml, f"comprobante: {c.tipo} {c.xml}")
+        return [(d.factura, d.parcialidad, flt(d.saldo_anterior), flt(d.importe_pagado), flt(d.saldo_insoluto))
+                for d in c.documentos]
+
+    agencia = cliente("Agencia PPD", "Agencia")
+    o = orden_con_venta(agencia, [{"item_code": "MO-HOJ", "qty": 10}])
+    preparar_cfdi(o.company, agencia)
+    si = enviar_con_cfdi(documentos.crear_facturas(o.name)[0])
+    total, spei = flt(si.grand_total), {"forma_pago_sat": "03"}
+    bloquea(lambda: pagar_factura(si.name, 1000, forma_pago_sat="", mode_of_payment=""), "forma de pago SAT")
+    p1 = pagar_factura(si.name, 1000, **spei)
+    verifica(estado(p1) == "Sin timbrar", f"al enviar el cobro de una PPD: {estado(p1)}")
+    verifica(timbrado.pago_requiere_complemento(p1.name), "el cobro de una PPD lleva complemento")
+    bloquea(lambda: timbrado.timbrar_pago(p1.name), "Timbra primero la factura")
+    timbrado.timbrar_factura(si.name)
+
+    # En orden, con parcialidad y saldos encadenados
+    p2 = pagar_factura(si.name, 500.55, **spei)
+    bloquea(lambda: timbrado.timbrar_pago(p2.name), f"complemento del cobro {p1.name}")
+    uuid = timbrado.timbrar_pago(p1.name)
+    verifica(uuid and estado(p1) == "Timbrado", f"complemento 1: {estado(p1)}")
+    bloquea(lambda: timbrado.timbrar_pago(p1.name), "ya está timbrado")
+    timbrado.timbrar_pago(p2.name)
+    s1, s2 = flt(total - 1000, 2), flt(total - 1500.55, 2)
+    verifica(renglones(p1) == [(si.name, 1, total, 1000, s1)], f"parcialidad 1: {renglones(p1)}")
+    verifica(renglones(p2) == [(si.name, 2, s1, 500.55, s2)], f"parcialidad 2: {renglones(p2)}")
+    url = frappe.db.get_value("Comprobante CFDI", {"uuid": uuid}, "xml")
+    verifica(xml40.timbre_fiscal(frappe.get_doc("File", {"file_url": url}).get_content())["uuid"] == uuid, "XML del complemento")
+
+    # Con complementos vigentes no se cancela ni el cobro ni el CFDI de la factura
+    bloquea(lambda: frappe.get_doc("Payment Entry", p1.name).cancel(), "complemento de pago vigente")
+    bloquea(lambda: timbrado.cancelar_cfdi(si.name, "02"), "complementos de pago vigentes")
+
+    # Cancelado el complemento, el cobro se puede volver a timbrar o cancelar
+    timbrado.cancelar_cfdi_pago(p2.name, "02")
+    verifica(estado(p2) == "Cancelado", f"al cancelar: {estado(p2)}")
+    timbrado.timbrar_pago(p2.name)
+    verifica(renglones(p2) == [(si.name, 2, s1, 500.55, s2)], f"vuelto a timbrar: {renglones(p2)}")
+    p3 = pagar_factura(si.name, **spei)
+    timbrado.timbrar_pago(p3.name)
+    verifica(renglones(p3)[0][1:] == (3, s2, s2, 0), f"liquidación: {renglones(p3)}")
+    for p in (p3, p2, p1):
+        timbrado.cancelar_cfdi_pago(p.name, "02")
+        frappe.get_doc("Payment Entry", p.name).cancel()
+    timbrado.cancelar_cfdi(si.name, "02")
+
+    # Un cobro que paga una PPD y una PUE: solo entra la PPD
+    ppd, pue = (documentos.crear_facturas(orden_con_venta(agencia, [{"item_code": "MO-HOJ", "qty": q}]).name)[0]
+                for q in (1, 2))
+    ppd = enviar_con_cfdi(ppd)
+    pue = frappe.get_doc("Sales Invoice", pue)
+    pue.update({"uso_cfdi": ppd.uso_cfdi, "metodo_pago_sat": "PUE", "forma_pago_sat": "03"})
+    pue.submit()
+    timbrado.timbrar_factura(ppd.name)
+    from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+    pe = get_payment_entry("Sales Invoice", ppd.name)
+    pe.append("references", {"reference_doctype": "Sales Invoice", "reference_name": pue.name,
+                             "allocated_amount": pue.grand_total})
+    pe.paid_amount = pe.received_amount = flt(ppd.grand_total) + flt(pue.grand_total)
+    pe.update({"reference_no": "REG", "reference_date": nowdate(), "forma_pago_sat": "03"})
+    pe.insert().submit()
+    timbrado.timbrar_pago(pe.name)
+    verifica([r[0] for r in renglones(pe)] == [ppd.name], f"solo la PPD: {renglones(pe)}")
+    solo_pue = pagar_factura(enviar_pue(agencia).name, **spei)
+    verifica(not estado(solo_pue) and not timbrado.pago_requiere_complemento(solo_pue.name), "una PUE no lleva complemento")
+    bloquea(lambda: timbrado.timbrar_pago(solo_pue.name), "no paga ninguna factura PPD")
+
+    # Anticipo contra la orden de venta: se marca al enviar la factura PPD que lo aplica
+    o = orden_con_venta(agencia, [{"item_code": "MO-HOJ", "qty": 4}])
+    anticipo = pagar(o, 300)
+    verifica(not estado(anticipo), "un anticipo sin factura aún no lleva complemento")
+    frappe.db.set_value("Payment Entry", anticipo.name, "forma_pago_sat", "03")
+    o.reload()
+    factura = enviar_con_cfdi(documentos.crear_facturas(o.name)[0])
+    verifica(estado(anticipo) == "Sin timbrar", f"anticipo aplicado a una PPD: {estado(anticipo)}")
+    timbrado.timbrar_factura(factura.name)
+    timbrado.timbrar_pago(anticipo.name)
+    verifica(renglones(anticipo)[0][:2] == (factura.name, 1), f"anticipo: {renglones(anticipo)}")
+
+
+def enviar_pue(agencia):
+    si = frappe.get_doc("Sales Invoice", documentos.crear_facturas(
+        orden_con_venta(agencia, [{"item_code": "MO-HOJ", "qty": 1}]).name)[0])
+    si.update({"uso_cfdi": frappe.db.get_value("Uso CFDI SAT", {}), "metodo_pago_sat": "PUE", "forma_pago_sat": "03"})
+    return si.submit()
+
+
+@caso
 def aviso_al_cerrar_sin_timbrar():
     """Completar Facturación avisa (sin bloquear) si alguna factura de la orden no tiene CFDI vigente."""
     if "cfdi_mx" not in frappe.get_installed_apps():

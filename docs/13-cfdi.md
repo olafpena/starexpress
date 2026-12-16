@@ -113,7 +113,22 @@ flowchart TD
 
 Con método **PPD** (agencias, aseguradoras), cada cobro posterior requiere un **complemento
 de pago** (Recibo Electrónico de Pago). El cobro se registra en Taller como siempre
-([Cobros](11-cobros.md)). *(Pendiente de documentar: cómo genera `cfdi_mx` el complemento.)*
+([Cobros](11-cobros.md)). 
+
+1. Envía la factura con método **PPD** y tímbrala.
+2. Registra y envía el cobro. Su sección **CFDI (complemento de pago)** queda en *Sin timbrar*.
+3. En el cobro: **CFDI → Timbrar complemento de pago**.
+
+La parcialidad, los saldos y el IVA de lo cobrado se calculan solos. Si el cobro paga varias
+facturas, el complemento incluye solo las PPD.
+
+- Timbra los cobros de una misma factura **en orden de fecha**; si falta uno anterior, el sistema dice cuál.
+- El cobro necesita **forma de pago SAT** (sale de la forma de pago; no puede ser `99`).
+- Para corregir un cobro timbrado: **CFDI → Cancelar CFDI** en el cobro y después cancela el cobro.
+- El CFDI de la factura no se puede cancelar mientras tenga complementos vigentes.
+- Si el cobro es **anterior** a la factura (anticipo), el complemento se timbra pero aparece un aviso:
+  confirma con tu contador si corresponde.
+- En la lista de cobros, filtra **Estado CFDI** = *Sin timbrar* para ver los complementos que faltan.
 
 ## Cancelar una factura
 
