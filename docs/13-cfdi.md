@@ -130,6 +130,12 @@ facturas, el complemento incluye solo las PPD.
   confirma con tu contador si corresponde.
 - En la lista de cobros, filtra **Estado CFDI** = *Sin timbrar* para ver los complementos que faltan.
 
+## PDF para el cliente
+
+En la factura o el cobro timbrado: **CFDI → PDF**. Trae los datos fiscales, los sellos y el código
+QR para verificar el CFDI en el SAT. Mándalo al cliente junto con el XML (**CFDI → Comprobante y XML**).
+Si el CFDI está cancelado o es de prueba, el PDF lo dice arriba.
+
 ## Cancelar una factura
 
 Para el SAT, cancelar un CFDI requiere un **motivo**: `01` con errores con relación (se emite

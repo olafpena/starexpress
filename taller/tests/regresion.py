@@ -697,6 +697,49 @@ def sello_del_cfdi():
 
 
 @caso
+def pdf_del_cfdi():
+    """El PDF de la factura y del complemento salen del XML timbrado; sin timbrar no hay PDF."""
+    import importlib.util
+    import io as _io
+
+    if "cfdi_mx" not in frappe.get_installed_apps() or not importlib.util.find_spec("cfdi_mx.comprobante.impresion"):
+        return
+    from pypdf import PdfReader
+
+    from cfdi_mx import timbrado
+
+    def texto(doctype, nombre):
+        timbrado.descargar_pdf(doctype, nombre)
+        r = frappe.local.response
+        verifica(r.type == "pdf" and r.filecontent.startswith(b"%PDF"), f"no es un PDF: {r.type}")
+        return " ".join(" ".join(p.extract_text() for p in PdfReader(_io.BytesIO(r.filecontent)).pages).split())
+
+    agencia = cliente("Agencia PDF", "Agencia")
+    o = orden_con_venta(agencia, [{"item_code": "MO-HOJ", "qty": 2}])
+    preparar_cfdi(o.company, agencia)
+    si = enviar_con_cfdi(documentos.crear_facturas(o.name)[0])
+    bloquea(lambda: timbrado.descargar_pdf("Sales Invoice", si.name), "no está timbrado")
+    bloquea(lambda: timbrado.descargar_pdf("Customer", agencia), "no tiene CFDI")
+    try:
+        uuid = timbrado.timbrar_factura(si.name)
+        # Cambiar el cliente después de timbrar no cambia lo impreso
+        frappe.db.set_value("Customer", agencia, "tax_id", "XAXX010101000")
+        t = texto("Sales Invoice", si.name)
+        for esperado in (uuid, "URE180429TM6", f"{flt(si.grand_total):,.2f}", "SIN VALIDEZ FISCAL", "representación impresa de un CFDI"):
+            verifica(esperado in t, f"falta {esperado!r} en el PDF de la factura: {t[:600]}")
+        frappe.db.set_value("Customer", agencia, "tax_id", "URE180429TM6")
+        pe = pagar_factura(si.name, 100, forma_pago_sat="03")
+        uuid_p = timbrado.timbrar_pago(pe.name)
+        t = texto("Payment Entry", pe.name)
+        verifica(uuid_p in t and uuid in t and "CIEN PESOS 00/100 M.N." in t, f"PDF del complemento: {t[:600]}")
+        timbrado.cancelar_cfdi_pago(pe.name, "02")
+        verifica("CFDI CANCELADO" in texto("Payment Entry", pe.name), "el PDF de un CFDI cancelado debe decirlo")
+    finally:
+        for clave in ("type", "filename", "filecontent"):
+            frappe.local.response.pop(clave, None)
+
+
+@caso
 def complemento_de_pago():
     """Cobros de facturas PPD: complemento de pago por parcialidad, en orden, y su cancelación."""
     if "cfdi_mx" not in frappe.get_installed_apps() or not frappe.db.exists("DocType", "Documento Pagado CFDI"):
