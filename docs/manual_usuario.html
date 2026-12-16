@@ -205,7 +205,7 @@
     <tr><td>Almacenista</td><td>Refacciones</td></tr>
     <tr><td>Inspector de Calidad</td><td>Control de calidad / Control de calidad y ruta</td></tr>
     <tr><td>Lavador</td><td>Lavado</td></tr>
-    <tr><td>Cajero</td><td>Cobro</td></tr>
+    <tr><td>Cajero</td><td>Cobro. También registra depósitos bancarios.</td></tr>
     <tr><td>Facturista</td><td>Facturación (cierra la orden) y timbrado CFDI. También depósitos bancarios y conciliación.</td></tr>
     <tr><td>Jefe de Taller</td><td>Todo, más Cancelar / Reactivar. Ve el costeo.</td></tr>
   </table>
@@ -664,7 +664,7 @@
     <li>Captura el <b>monto depositado</b> (lo que llegó al banco). La diferencia se toma como comisión, separando el IVA acreditable.</li>
     <li><kbd>Enviar</kbd>. Se crea el asiento contable y cada cobro queda marcado con su depósito.</li>
   </ol>
-  <p>Los depósitos los registran <b>Facturista</b> o <b>Jefe de Taller</b>. El siguiente paso es compararlos con el banco:
+  <p>Los depósitos los registran <b>Cajero</b>, <b>Facturista</b> o <b>Jefe de Taller</b>. Su usuario necesita además el rol <b>Accounts User</b>, que asigna el administrador; es el mismo que se usa para crear cobros. El siguiente paso es compararlos con el banco:
      ver <a href="#conciliacion">sección 15</a>.</p>
 </section>
 
@@ -905,7 +905,7 @@
     <tr><td>Almacenista</td><td>Surtir refacciones y completar el paso; registrar consumos de material.</td></tr>
     <tr><td>Inspector de Calidad</td><td>Marcar el checklist y completar, o regresar la unidad al área que falló.</td></tr>
     <tr><td>Lavador</td><td>Completar Lavado.</td></tr>
-    <tr><td>Cajero</td><td>Crear → Cobro (o Cobro dividido / deducible) · completar Cobro.</td></tr>
+    <tr><td>Cajero</td><td>Crear → Cobro (o Cobro dividido / deducible) · completar Cobro · registrar depósitos bancarios.</td></tr>
     <tr><td>Facturista</td><td>Crear → Factura · enviar · timbrar CFDI · completar Facturación · facturas de varias órdenes de agencia (Facturar juntas) · depósitos bancarios · cargar el estado de cuenta y conciliar.</td></tr>
     <tr><td>Jefe de Taller</td><td>Supervisar, mover cualquier paso, cancelar/reactivar, revisar rentabilidad, conciliación y reglas.</td></tr>
   </table>

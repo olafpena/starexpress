@@ -828,6 +828,36 @@ def deposito_de_efectivo_y_conciliacion_bancaria():
     verifica(not frappe.db.get_value("Payment Entry", transferencia, "deposito_por_conciliacion"), "captura manual")
 
 
+@caso
+def cajero_registra_depositos():
+    """Un usuario con solo el rol Cajero registra el depósito, pero no lo cancela."""
+    from taller.erp import conciliacion
+
+    company = frappe.defaults.get_global_default("company")
+    o = orden(conceptos=[{"item_code": "MO-HOJ", "qty": 4}])
+    enviar("Sales Order", documentos.crear_ordenes_venta(o.name)[0])
+    pago = documentos.crear_pagos_divididos(o.name, [{"forma_pago": "Cash", "monto": 500}])[0]
+    caja = frappe.db.get_value("Payment Entry", pago, "paid_to")
+    usuario = frappe.get_doc({"doctype": "User", "email": f"reg-{frappe.generate_hash(length=6)}@example.com",
+                              "first_name": "REG Cajero", "send_welcome_email": 0}).insert()
+    usuario.add_roles(conf.ROL_CAJERO)
+    frappe.set_user(usuario.name)
+    try:
+        pendientes = [p.pago for p in conciliacion.cobros_pendientes(company, caja, nowdate())]
+        verifica(pago in pendientes, f"el cajero no ve el cobro pendiente: {pendientes}")
+        d = deposito("Efectivo", [pago], 500)
+        d.submit()
+        verifica(d.docstatus == 1 and d.journal_entry, "el cajero no pudo registrar el depósito")
+        try:
+            frappe.get_doc("Deposito Bancario", d.name).cancel()
+        except frappe.PermissionError:
+            pass
+        else:
+            raise Fallo("el cajero no debe cancelar depósitos")
+    finally:
+        frappe.set_user("Administrator")
+
+
 def cuenta_bancaria_de_prueba(numero="0120042323"):
     """Bank Account de ERPNext sobre la cuenta contable del banco del taller."""
     company = frappe.defaults.get_global_default("company")

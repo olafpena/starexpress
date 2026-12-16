@@ -91,6 +91,7 @@ CATALOGO_ESTATUS = [
 
 ROL_SUPERVISOR = "Jefe de Taller"
 ROL_RECEPCION = "Asesor de Servicio"
+ROL_CAJERO = "Cajero"
 
 # --------------------------------------------------------------------------
 # Pasos del proceso y rol responsable de cada uno
@@ -114,7 +115,7 @@ PASOS = OrderedDict([
     ("Control de calidad y ruta", "Inspector de Calidad"),
     ("Lavado", "Lavador"),
     ("Entrega", "Asesor de Servicio"),
-    ("Cobro", "Cajero"),
+    ("Cobro", ROL_CAJERO),
     ("Facturación", "Facturista"),
 ])
 
@@ -720,6 +721,8 @@ def asignar_permisos():
             for ptype in ["read", "write", "create", "report", "print", "export"]:
                 update_permission_property(DOCTYPE_ESTADO_CUENTA, rol, 0, ptype, 1)
 
+    permisos_deposito_cajero()
+
     # Valuación: la carga y aprueba recepción; el jefe además cancela y modifica
     for rol in roles():
         add_permission(DOCTYPE_VALUACION, rol, 0)
@@ -761,6 +764,18 @@ def asignar_permisos():
         ptypes = ["read", "write", "create", "report", "print"] if rol in (ROL_SUPERVISOR, ROL_RECEPCION) else ["read"]
         for ptype in ptypes:
             update_permission_property(DOCTYPE_VEHICULO, rol, 0, ptype, 1)
+
+
+def permisos_deposito_cajero():
+    """El cajero registra depósitos bancarios; cancelarlos o modificarlos (deshace el asiento)
+    queda para facturación y el jefe."""
+    import frappe
+    from frappe.permissions import add_permission, update_permission_property
+
+    if frappe.db.exists("Role", ROL_CAJERO):
+        add_permission(DOCTYPE_DEPOSITO, ROL_CAJERO, 0)
+        for ptype in ["read", "write", "create", "submit", "report", "print"]:
+            update_permission_property(DOCTYPE_DEPOSITO, ROL_CAJERO, 0, ptype, 1)
 
 
 def crear_workflow(reconstruir=False):

@@ -202,7 +202,10 @@ facturas enviadas.
 Cómo llega cada cobro al banco (`taller/erp/conciliacion.py`): transferencia y cheque entran
 directo a **Banco**; las tarjetas entran a la cuenta puente *Tarjetas por depositar* y el
 efectivo a **Caja**, y un **Depósito Bancario** pasa al banco lo que la terminal liquida (neto
-de comisión e IVA) o el efectivo que se deposita.
+de comisión e IVA) o el efectivo que se deposita. Los depósitos los registran Cajero,
+Facturista o Jefe de Taller. Para usar el formulario (y para crear cobros) necesitan además el
+rol **Accounts User** de ERPNext. El rol Cajero no da permiso de cancelar depósitos, pero
+Accounts User sí.
 
 Cada mes se carga el estado de cuenta en **Taller > Estado de cuenta bancario**:
 

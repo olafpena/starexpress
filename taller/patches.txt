@@ -24,3 +24,4 @@ taller.patches.v0_13.formas_de_pago_y_esteticas
 taller.patches.v0_13.conciliacion
 taller.patches.v0_14.estado_de_cuenta
 taller.patches.v0_14.registrar_configuracion
+taller.patches.v0_15.deposito_cajero
