@@ -86,8 +86,12 @@
   "fotos",
   "sec_factura",
   "folio_factura",
+  "estado_cfdi",
+  "uuid_cfdi",
   "col_factura",
   "fecha_factura",
+  "estado_cfdi_deducible",
+  "uuid_cfdi_deducible",
   "sec_documentos",
   "proyecto",
   "cotizacion",
@@ -551,6 +555,27 @@
    "read_only": 1
   },
   {
+   "allow_on_submit": 1,
+   "no_copy": 1,
+   "read_only": 1,
+   "fieldname": "estado_cfdi",
+   "fieldtype": "Select",
+   "options": "\nSin timbrar\nTimbrado\nCancelación en proceso\nCancelado\nError",
+   "label": "Estado CFDI",
+   "depends_on": "eval:doc.estado_cfdi",
+   "in_standard_filter": 1,
+   "description": "Timbrado de la factura ante el SAT. Se actualiza solo al timbrar o cancelar el CFDI en la factura."
+  },
+  {
+   "allow_on_submit": 1,
+   "no_copy": 1,
+   "read_only": 1,
+   "fieldname": "uuid_cfdi",
+   "fieldtype": "Data",
+   "label": "Folio fiscal (UUID)",
+   "depends_on": "eval:doc.uuid_cfdi"
+  },
+  {
    "fieldname": "col_factura",
    "fieldtype": "Column Break"
   },
@@ -561,6 +586,25 @@
    "label": "Fecha de factura",
    "no_copy": 1,
    "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "no_copy": 1,
+   "read_only": 1,
+   "fieldname": "estado_cfdi_deducible",
+   "fieldtype": "Select",
+   "options": "\nSin timbrar\nTimbrado\nCancelación en proceso\nCancelado\nError",
+   "label": "Estado CFDI (deducible)",
+   "depends_on": "eval:doc.estado_cfdi_deducible && doc.tipo_flujo==\"Aseguradora\""
+  },
+  {
+   "allow_on_submit": 1,
+   "no_copy": 1,
+   "read_only": 1,
+   "fieldname": "uuid_cfdi_deducible",
+   "fieldtype": "Data",
+   "label": "Folio fiscal (UUID) (deducible)",
+   "depends_on": "eval:doc.uuid_cfdi_deducible && doc.tipo_flujo==\"Aseguradora\""
   },
   {
    "collapsible": 1,
@@ -757,7 +801,7 @@
  ],
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-04 11:00:00.000000",
+ "modified": "2026-12-16 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Taller",
  "name": "Orden Taller",

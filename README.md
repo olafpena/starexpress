@@ -199,6 +199,11 @@ Total, cobrado, saldo, facturas y *Facturado* se recalculan solos al enviar o ca
 documentos. Las reglas usan esos campos: Cobro pide saldo en cero y Facturación pide las
 facturas enviadas.
 
+Con la app `cfdi_mx`, la sección *Facturación* de la orden muestra el **Estado CFDI** y el
+**Folio fiscal (UUID)** de su factura (y los de la factura del deducible en Aseguradora). Se
+actualizan solos al timbrar o cancelar el CFDI, y la lista se filtra por Estado CFDI. Es
+informativo: se puede completar Facturación sin timbrar.
+
 ### Conciliación bancaria
 
 Cómo llega cada cobro al banco (`taller/erp/conciliacion.py`): transferencia y cheque entran

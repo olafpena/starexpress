@@ -58,7 +58,12 @@ doc_events = {
     "Quotation": _eventos_documento,
     "Sales Order": _eventos_documento,
     # La orden de cada renglón y la lista de órdenes (facturas de varias órdenes)
-    "Sales Invoice": {**_eventos_documento, "validate": "taller.erp.documentos.preparar_factura"},
+    "Sales Invoice": {
+        **_eventos_documento,
+        "validate": "taller.erp.documentos.preparar_factura",
+        # Estado del CFDI y UUID en la orden (los escribe la app cfdi_mx, si está instalada)
+        "on_change": "taller.erp.documentos.al_cambiar_cfdi",
+    },
     "Payment Entry": {
         "validate": "taller.erp.documentos.validar_fecha_deposito",
         "before_update_after_submit": "taller.erp.documentos.validar_fecha_deposito",

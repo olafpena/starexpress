@@ -44,6 +44,7 @@ CAMPO_NOTA_PAGO = "nota_cobro"
 CAMPO_GRUPO_COBRANZA = "grupo_cobranza"
 ASEGURADORA = "Aseguradora"
 
+CFDI_SIN_TIMBRAR = "Sin timbrar"  # estado inicial en cfdi_mx
 COBRO_SIN_VENTA, COBRO_CXC, COBRO_COBRADO = "Sin venta", "C X C", "Cobrado"
 
 # (orden de venta, factura) de cada pagador de la orden
@@ -227,13 +228,58 @@ CAMPOS_MONTOS = ["monto_total", "monto_pagado", "saldo_pendiente", "facturado", 
                  "estado_cobro", "folio_factura", "fecha_factura", "presupuesto_aprobado", "ingresos"]
 
 
+# Factura de la orden -> campos de la orden con su CFDI (estado, folio fiscal)
+CAMPOS_CFDI = {
+    "factura_venta": ("estado_cfdi", "uuid_cfdi"),
+    "factura_deducible": ("estado_cfdi_deducible", "uuid_cfdi_deducible"),
+}
+
+
+def calcular_cfdi(doc):
+    """Estado del CFDI y UUID de las facturas de la orden. Los campos de la factura son de la
+    app cfdi_mx (estado_cfdi, uuid_cfdi); sin ella quedan vacíos, igual que sin factura enviada.
+    Una factura cancelada solo se muestra si llegó a timbrarse."""
+    con_cfdi = frappe.get_meta("Sales Invoice").has_field("uuid_cfdi")
+    for campo_si, (campo_estado, campo_uuid) in CAMPOS_CFDI.items():
+        si = None
+        if con_cfdi and doc.get(campo_si):
+            si = frappe.db.get_value("Sales Invoice", doc.get(campo_si), ["docstatus", "estado_cfdi", "uuid_cfdi"],
+                                     as_dict=True)
+        visible = si and (si.docstatus == 1 or (si.docstatus == 2 and si.uuid_cfdi))
+        doc.update({campo_estado: (si.estado_cfdi or CFDI_SIN_TIMBRAR) if visible else None,
+                    campo_uuid: si.uuid_cfdi if visible else None})
+
+
+def _ligar_factura(doc, campo, factura):
+    """Liga a la orden una factura nueva (borrador); quita el CFDI de la cancelada que reemplaza."""
+    doc.db_set({campo: factura, **dict.fromkeys(CAMPOS_CFDI[campo])})
+
+
+def al_cambiar_cfdi(doc, method=None):
+    """on_change de Sales Invoice: cfdi_mx timbra y cancela con db_set en la factura ya enviada,
+    que no pasa por on_update_after_submit."""
+    if frappe.flags.taller_limpieza or not doc.docstatus:
+        return
+    campos = [c for par in CAMPOS_CFDI.values() for c in par]
+    for nombre in ordenes_del_documento(doc):
+        orden = frappe.db.get_value(DOCTYPE, nombre, [*CAMPOS_CFDI, *campos], as_dict=True)
+        if not orden:
+            continue
+        antes = {c: orden.get(c) for c in campos}
+        calcular_cfdi(orden)
+        cambios = {c: orden.get(c) for c in campos if orden.get(c) != antes[c]}
+        if cambios:
+            frappe.db.set_value(DOCTYPE, nombre, cambios, update_modified=False)
+
+
 def actualizar_orden(nombre):
     from taller.erp.costeo import CAMPOS_COSTEO, calcular_costeo
 
     doc = frappe.get_doc(DOCTYPE, nombre)
     calcular_montos(doc)
     calcular_costeo(doc)
-    cambios = {c: doc.get(c) for c in CAMPOS_MONTOS + CAMPOS_COSTEO}
+    calcular_cfdi(doc)
+    cambios = {c: doc.get(c) for c in CAMPOS_MONTOS + CAMPOS_COSTEO + [c for par in CAMPOS_CFDI.values() for c in par]}
     doc.db_set(cambios, update_modified=False)
 
 
@@ -376,7 +422,7 @@ def crear_facturas(orden):
         if any(frappe.get_cached_value("Item", i.item_code, "is_stock_item") for i in si.items):
             si.update_stock = 1
         si.insert()
-        doc.db_set(campo_si, si.name)
+        _ligar_factura(doc, campo_si, si.name)
         creadas.append(si.name)
 
     if not creadas:
@@ -428,7 +474,7 @@ def facturar_ordenes(ordenes):
         si.update_stock = 1
     si.insert()
     for doc in docs:
-        doc.db_set("factura_venta", si.name)
+        _ligar_factura(doc, "factura_venta", si.name)
     return si.name
 
 

@@ -11,7 +11,7 @@ from taller.erp.costeo import (
     crear_proyecto,
     registrar_mano_obra,
 )
-from taller.erp.documentos import calcular_conceptos, calcular_montos
+from taller.erp.documentos import calcular_cfdi, calcular_conceptos, calcular_montos
 from taller.flujo.configuracion import CAMPO_TIPO_ORDEN, DOCTYPE_INVENTARIO, ESTADO_INICIAL, recolecta
 from taller.flujo.estatus import sincronizar_estatus
 from taller.flujo.pasos import sincronizar_pasos, totalizar_horas, validar_horas, validar_inventario
@@ -31,6 +31,7 @@ class OrdenTaller(Document):
         validar_conceptos_de_valuacion(self)
         calcular_conceptos(self)
         calcular_montos(self)
+        calcular_cfdi(self)
         calcular_costeo(self)
         validar_reglas_transicion(self)
         validar_inventario(self)
@@ -42,6 +43,7 @@ class OrdenTaller(Document):
     def before_update_after_submit(self):
         # Las horas de los pasos se pueden corregir con la orden terminada
         validar_horas(self)
+        calcular_cfdi(self)  # un formulario abierto antes de timbrar no borra el UUID
         totalizar_horas(self)
 
     def validar_cambio_tipo_orden(self):

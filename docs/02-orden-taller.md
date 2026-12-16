@@ -55,7 +55,7 @@ sequenceDiagram
 | **Presupuesto y cobro** | Presupuesto aprobado, total facturable, forma de pago, cobrado, saldo, estado de cobro, nota de cobranza |
 | **Costeo** | Ingresos, materiales, mano de obra, margen (solo Jefe de Taller, Facturista y System Manager) |
 | **Calidad y entrega** | Checklist de calidad, observaciones, fecha de entrega, recibido por |
-| **Facturación** | Folios y fecha de las facturas |
+| **Facturación** | Folios y fecha de las facturas, estado del CFDI y folio fiscal (UUID) |
 | **Documentos ERPNext** | Proyecto, cotización, órdenes de venta, facturas |
 | **Inventario de la unidad** | Inventario ligado y kilometraje al llegar |
 | **Fotos de calidad y entrega** | Fotos de cómo sale la unidad y firma de quien la recibe |

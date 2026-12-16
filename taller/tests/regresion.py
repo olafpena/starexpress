@@ -543,6 +543,105 @@ def factura_de_varias_ordenes():
              "la limpieza no encuentra la factura de varias órdenes")
 
 
+def preparar_cfdi(company, *clientes):
+    """Emisor con el PAC simulado y los datos fiscales (ficticios) de clientes y artículos."""
+    regimen = frappe.db.get_value("Regimen Fiscal SAT", {})
+    iva = frappe.db.get_value("Sales Taxes and Charges", {
+        "parent": documentos.plantilla_impuestos(company), "parenttype": "Sales Taxes and Charges Template"}, "account_head")
+    frappe.db.set_value("Company", company, "tax_id", "EKU9003173C9")
+    nombre = frappe.db.get_value("Emisor CFDI", {"company": company})
+    emisor = frappe.get_doc("Emisor CFDI", nombre) if nombre else frappe.new_doc("Emisor CFDI")
+    emisor.update({"company": company, "activo": 1, "rfc": "EKU9003173C9", "nombre_fiscal": "ESCUELA KEMPER URGATE",
+                   "regimen_fiscal": regimen, "lugar_expedicion": "01000", "cuenta_iva_trasladado": iva,
+                   "pac": "Simulado", "ambiente": "Pruebas", "timbrar_al_enviar": 0})
+    emisor.save()
+    for c in clientes:
+        frappe.db.set_value("Customer", c, {"tax_id": "URE180429TM6", "regimen_fiscal": regimen,
+                                            "codigo_postal_fiscal": "01000",
+                                            "uso_cfdi": frappe.db.get_value("Uso CFDI SAT", {})})
+    clave = frappe.db.get_value("Clave Producto SAT", {}) or frappe.get_doc(
+        {"doctype": "Clave Producto SAT", "clave": "78181500", "descripcion": "Mantenimiento de vehículos"}).insert().name
+    for item in ("MO-HOJ", "DEDUCIBLE"):
+        frappe.db.set_value("Item", item, "clave_producto_sat", clave)
+        uom = frappe.db.get_value("Item", item, "stock_uom")
+        if not frappe.db.get_value("UOM", uom, "clave_unidad_sat"):
+            frappe.db.set_value("UOM", uom, "clave_unidad_sat", frappe.db.get_value("Clave Unidad SAT", {}))
+    frappe.clear_document_cache("Company", company)
+
+
+def enviar_con_cfdi(nombre):
+    si = frappe.get_doc("Sales Invoice", nombre)
+    si.update({"uso_cfdi": frappe.db.get_value("Uso CFDI SAT", {}), "metodo_pago_sat": "PPD"})
+    si.submit()
+    return si
+
+
+def cfdi_de(o):
+    return tuple(frappe.db.get_value("Orden Taller", o.name, [
+        "estado_cfdi", "uuid_cfdi", "estado_cfdi_deducible", "uuid_cfdi_deducible"]))
+
+
+@caso
+def cfdi_en_la_orden():
+    """El estado del CFDI y el UUID de cada factura llegan a la orden al timbrar y cancelar."""
+    from unittest.mock import patch
+
+    from taller.patches.v0_16 import cfdi_en_la_orden as parche
+
+    if "cfdi_mx" not in frappe.get_installed_apps():
+        return
+    from cfdi_mx import timbrado
+
+    aseguradora = cliente("Aseguradora CFDI", "Aseguradora")
+    o = orden(tipo_flujo="Aseguradora", aseguradora=aseguradora, deducible=1160,
+              conceptos=[{"item_code": "MO-HOJ", "qty": 10}])
+    preparar_cfdi(o.company, aseguradora, o.cliente)
+    for so in documentos.crear_ordenes_venta(o.name):
+        enviar("Sales Order", so)
+    documentos.crear_facturas(o.name)
+    verifica(cfdi_de(o) == (None, None, None, None), f"con la factura en borrador no hay CFDI: {cfdi_de(o)}")
+    o.reload()
+    factura, deducible = enviar_con_cfdi(o.factura_venta), enviar_con_cfdi(o.factura_deducible)
+    verifica(cfdi_de(o) == ("Sin timbrar", None, "Sin timbrar", None), f"al enviar: {cfdi_de(o)}")
+
+    abierta = frappe.get_doc("Orden Taller", o.name)  # formulario abierto antes de timbrar
+    uuid = timbrado.timbrar_factura(factura.name)
+    verifica(uuid and cfdi_de(o) == ("Timbrado", uuid, "Sin timbrar", None), f"al timbrar una: {cfdi_de(o)}")
+    abierta.nota_cobranza = "REG"
+    abierta.save()
+    verifica(cfdi_de(o)[:2] == ("Timbrado", uuid), "guardar un formulario viejo borró el UUID")
+    uuid_d = timbrado.timbrar_factura(deducible.name)
+    verifica(uuid_d != uuid and cfdi_de(o) == ("Timbrado", uuid, "Timbrado", uuid_d), f"las dos: {cfdi_de(o)}")
+
+    # El parche llena las órdenes que ya tenían facturas timbradas
+    frappe.db.set_value("Orden Taller", o.name, {"estado_cfdi": None, "uuid_cfdi": None})
+    parche.execute()
+    verifica(cfdi_de(o)[:2] == ("Timbrado", uuid), "el parche no llenó el CFDI")
+
+    estado = timbrado.cancelar_cfdi(factura.name, "02")
+    verifica(cfdi_de(o) == (estado, uuid, "Timbrado", uuid_d), f"al cancelar el CFDI: {cfdi_de(o)}")
+    if estado == "Cancelado":
+        frappe.get_doc("Sales Invoice", factura.name).cancel()
+        verifica(cfdi_de(o)[:2] == ("Cancelado", uuid), f"factura cancelada: {cfdi_de(o)}")
+        documentos.crear_facturas(o.name)
+        verifica(cfdi_de(o)[:2] == (None, None), f"la factura nueva aún no tiene CFDI: {cfdi_de(o)}")
+
+    # Factura de varias órdenes: el mismo UUID en todas
+    agencia = cliente("Agencia CFDI", "Agencia")
+    preparar_cfdi(o.company, agencia)
+    a1, a2 = (orden_con_venta(agencia, [{"item_code": "MO-HOJ", "qty": q}]) for q in (1, 3))
+    junta = enviar_con_cfdi(documentos.facturar_ordenes([a1.name, a2.name]))
+    uuid_j = timbrado.timbrar_factura(junta.name)
+    verifica(cfdi_de(a1)[:2] == cfdi_de(a2)[:2] == ("Timbrado", uuid_j), f"varias órdenes: {cfdi_de(a1)} {cfdi_de(a2)}")
+
+    # Sin la app cfdi_mx los campos quedan vacíos
+    a1.reload()
+    meta = frappe.get_meta("Sales Invoice")
+    with patch.object(type(meta), "has_field", lambda self, campo: False):
+        documentos.calcular_cfdi(a1)
+    verifica(not a1.estado_cfdi and not a1.uuid_cfdi, "sin cfdi_mx debe quedar vacío")
+
+
 @caso
 def factura_de_varias_ordenes_se_cancela():
     agencia = cliente("Agencia Cancela", "Agencia")

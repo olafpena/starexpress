@@ -32,6 +32,17 @@ flowchart LR
 5. Con todas las facturas de la orden enviadas, la orden marca **Facturado** y el facturista
    completa el paso **Facturación**.
 
+### El CFDI en la orden
+
+La sección **Facturación** de la orden muestra el **Estado CFDI** (Sin timbrar, Timbrado,
+Cancelación en proceso, Cancelado o Error) y el **Folio fiscal (UUID)** de la factura. En
+Aseguradora aparecen además los de la factura del **deducible**. Se llenan solos desde la
+factura: aparecen al enviarla y cambian al timbrar o cancelar el CFDI.
+
+En la lista de órdenes puedes filtrar por **Estado CFDI**; p. ej. *Sin timbrar* para ver lo que
+falta. Ese filtro no revisa la factura del deducible. El paso Facturación **no** exige que la
+factura esté timbrada.
+
 ## Lo que Taller ya deja listo para el CFDI
 
 | Punto | Qué hace Taller |

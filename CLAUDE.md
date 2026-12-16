@@ -43,7 +43,7 @@ labels, commit-facing text and test names are in **Spanish**; keep it that way.
 taller/
   hooks.py                 doc_events on ERPNext doctypes, doctype_js, extend_doctype_class, after_install
   patches.txt              [pre_model_sync] / [post_model_sync] patch list
-  patches/v0_N/            one folder per release (currently up to v0_15)
+  patches/v0_N/            one folder per release (currently up to v0_16)
   flujo/configuracion.py   SINGLE source of truth for the workflow: steps, sequences (FLUJOS,
                            FLUJOS_POR_ORDEN), states, roles, permissions, sample rules; instalar()
   flujo/pasos.py           steps child table + real hours;  flujo/reglas.py  rule engine
