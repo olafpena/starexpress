@@ -489,6 +489,7 @@
     <tr><td>Completar Cobro</td><td>Aseguradora</td><td>Deducible cobrado completo.</td></tr>
     <tr><td>Completar Cobro</td><td>Agencia</td><td><span class="etiqueta e-naranja">Advertencia</span> si hay saldo y la forma de pago no es Crédito (sí deja avanzar).</td></tr>
     <tr><td>Completar Facturación</td><td>Todos</td><td>Factura(s) de la orden enviadas.</td></tr>
+    <tr><td>Completar Facturación</td><td>Todos</td><td><span class="etiqueta e-naranja">Advertencia</span> si alguna factura no está timbrada (sí deja cerrar).</td></tr>
   </table>
 </section>
 
@@ -819,7 +820,7 @@
   <p>La <b>orden</b> también muestra el Estado CFDI y el Folio fiscal (UUID) en la sección <i>Facturación</i>; en Aseguradora,
      además los del deducible. Se actualizan solos. En la lista de órdenes filtra por <b>Estado CFDI: Sin timbrar</b>
      para ver las que faltan (ese filtro no revisa la factura del deducible).</p>
-  <div class="ojo">El paso Facturación se puede completar <b>sin timbrar</b>. Revisa el Estado CFDI antes de cerrar la orden.</div>
+  <div class="ojo">Si completas Facturación con una factura <b>sin timbrar</b>, el sistema te avisa, pero la orden sí se cierra. Todavía puedes timbrar la factura después: la orden se actualiza sola.</div>
 
   <h3>Cancelar un CFDI</h3>
   <ol class="pasos-num">

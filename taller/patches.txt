@@ -26,3 +26,4 @@ taller.patches.v0_14.estado_de_cuenta
 taller.patches.v0_14.registrar_configuracion
 taller.patches.v0_15.deposito_cajero
 taller.patches.v0_16.cfdi_en_la_orden
+taller.patches.v0_16.regla_cfdi_timbrado

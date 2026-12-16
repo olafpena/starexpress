@@ -19,6 +19,7 @@
 | *Indica quién recibió la unidad y la fecha de entrega.* | Llena *Recibido por* y *Fecha de entrega* en *Calidad y entrega* |
 | *El cliente aún tiene saldo pendiente.* / *El deducible no se ha cobrado por completo.* | Registra el cobro (ver [Cobros](11-cobros.md)) |
 | *Envía la(s) factura(s) de venta de la orden antes de cerrarla.* | Envía todas las facturas de la orden |
+| *La orden tiene una factura sin CFDI vigente…* (aviso) | No bloquea: la orden se cierra. Abre la factura y tímbrala con **CFDI → Timbrar** (ver [CFDI](13-cfdi.md)) |
 | *Las horas del paso X no pueden ser negativas.* | Corrige *Hrs est.* o *Hrs reales* en la tabla de pasos |
 | *No se pudo registrar la mano de obra de X; revisa el Error Log.* | El paso avanzó. Pide al administrador revisar el Error Log (p. ej. empleado sin usuario o tipo de actividad faltante) |
 

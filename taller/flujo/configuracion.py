@@ -510,6 +510,7 @@ def validar_configuracion():
 # ==========================================================================
 # Reglas de transición de ejemplo (editables / desactivables desde el Desk)
 # ==========================================================================
+REGLA_CFDI_TIMBRADO = "Facturación: aviso de CFDI sin timbrar"
 REGLAS_EJEMPLO = [
     # --- Mecánica ---
     {
@@ -619,6 +620,15 @@ REGLAS_EJEMPLO = [
         "tipo_flujo": "Todos", "estado_destino": estado("Facturación", "Completado"),
         "condicion": "doc.facturado",
         "mensaje": "Envía la(s) factura(s) de venta de la orden antes de cerrarla.",
+    },
+    {
+        # estado_cfdi vacío: no hay app cfdi_mx, o la factura no está enviada (lo bloquea la regla anterior)
+        "descripcion": REGLA_CFDI_TIMBRADO,
+        "tipo_flujo": "Todos", "estado_destino": estado("Facturación", "Completado"),
+        "tipo_regla": "Advertir",
+        "condicion": "(doc.estado_cfdi or 'Timbrado') == 'Timbrado' and (doc.estado_cfdi_deducible or 'Timbrado') == 'Timbrado'",
+        "mensaje": "La orden tiene una factura sin CFDI vigente. Revisa el Estado CFDI en la sección "
+                   "Facturación y timbra desde la factura (CFDI → Timbrar).",
     },
 ]
 
@@ -823,10 +833,14 @@ def crear_zonas():
                             "lado": lado}).insert(ignore_permissions=True)
 
 
-def crear_reglas_ejemplo():
+def crear_reglas_ejemplo(solo=None):
+    """Crea las reglas de ejemplo que falten; con `solo`, únicamente la de esa descripción
+    (los parches no deben revivir otras que el taller haya borrado)."""
     import frappe
 
     for regla in REGLAS_EJEMPLO:
+        if solo and regla["descripcion"] != solo:
+            continue
         if frappe.db.exists(DOCTYPE_REGLAS, {"descripcion": regla["descripcion"]}):
             continue
         datos = {"doctype": DOCTYPE_REGLAS, "activo": 1, "tipo_regla": "Bloquear",

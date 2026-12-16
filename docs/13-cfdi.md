@@ -40,8 +40,12 @@ Aseguradora aparecen además los de la factura del **deducible**. Se llenan solo
 factura: aparecen al enviarla y cambian al timbrar o cancelar el CFDI.
 
 En la lista de órdenes puedes filtrar por **Estado CFDI**; p. ej. *Sin timbrar* para ver lo que
-falta. Ese filtro no revisa la factura del deducible. El paso Facturación **no** exige que la
-factura esté timbrada.
+falta. Ese filtro no revisa la factura del deducible.
+
+Al completar **Facturación** con una factura sin timbrar aparece un aviso, pero la orden sí se
+cierra. La factura se puede timbrar después y la orden se actualiza sola. Para exigir el
+timbrado, cambia la regla *Facturación: aviso de CFDI sin timbrar* a **Bloquear**
+(ver [Reglas](09-reglas-de-transicion.md)).
 
 ## Lo que Taller ya deja listo para el CFDI
 

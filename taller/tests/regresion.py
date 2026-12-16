@@ -643,6 +643,51 @@ def cfdi_en_la_orden():
 
 
 @caso
+def aviso_al_cerrar_sin_timbrar():
+    """Completar Facturación avisa (sin bloquear) si alguna factura de la orden no tiene CFDI vigente."""
+    if "cfdi_mx" not in frappe.get_installed_apps():
+        return
+    from cfdi_mx import timbrado
+
+    aviso = "sin CFDI vigente"
+    aseguradora = cliente("Aseguradora Aviso", "Aseguradora")
+
+    def cerrar(timbrar):
+        """Orden de Aseguradora en Facturación con sus dos facturas enviadas; timbra las indicadas y la cierra."""
+        o = orden(tipo_flujo="Aseguradora", aseguradora=aseguradora, deducible=1160,
+                  conceptos=[{"item_code": "MO-HOJ", "qty": 10}])
+        preparar_cfdi(o.company, aseguradora, o.cliente)
+        for so in documentos.crear_ordenes_venta(o.name):
+            enviar("Sales Order", so)
+        documentos.crear_facturas(o.name)
+        frappe.db.set_value("Orden Taller", o.name, "workflow_state", conf.estado("Facturación", conf.EN_PROCESO))
+        o.reload()
+        bloquea(lambda: avanza(o, "Completar"), "Envía la(s) factura(s)")
+        o.reload()
+        for campo in ("factura_venta", "factura_deducible"):
+            si = enviar_con_cfdi(o.get(campo))
+            if campo in timbrar:
+                timbrado.timbrar_factura(si.name)
+        o.reload()
+        avisos()
+        o = avanza(o, "Completar")
+        verifica(o.docstatus == 1 and o.workflow_state == "Facturación - Completado", f"no debe bloquear: {o.workflow_state}")
+        return o, avisos()
+
+    o, mensajes = cerrar([])
+    verifica(aviso in mensajes, f"sin timbrar debe avisar: {mensajes}")
+    uuid = timbrado.timbrar_factura(o.factura_venta)
+    verifica(cfdi_de(o)[:2] == ("Timbrado", uuid), "timbrar después de cerrar debe llegar a la orden")
+    verifica(aviso in cerrar(["factura_venta"])[1], "con el deducible sin timbrar debe avisar")
+    mensajes = cerrar(["factura_venta", "factura_deducible"])[1]
+    verifica(aviso not in mensajes, f"con todo timbrado no debe avisar: {mensajes}")
+
+    # Sin la app cfdi_mx (campos vacíos) no avisa
+    regla = next(r for r in conf.REGLAS_EJEMPLO if r["descripcion"] == conf.REGLA_CFDI_TIMBRADO)
+    verifica(frappe.safe_eval(regla["condicion"], None, {"doc": frappe._dict()}), "sin cfdi_mx no debe avisar")
+
+
+@caso
 def factura_de_varias_ordenes_se_cancela():
     agencia = cliente("Agencia Cancela", "Agencia")
     o1 = orden_con_venta(agencia, [{"item_code": "MO-HOJ", "qty": 1}])

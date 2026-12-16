@@ -79,6 +79,7 @@ Si la condición tiene un error, el sistema lo muestra con un enlace a la regla.
 | Deducible cobrado | Todos | Aseguradora | Cobro - Completado | Bloquear |
 | Aviso de saldo a crédito | Todos | Agencia | Cobro - Completado | **Advertir** |
 | Facturas enviadas | Todos | Todos | Facturación - Completado | Bloquear |
+| Aviso de CFDI sin timbrar | Todos | Todos | Facturación - Completado | **Advertir** |
 
 Además de las reglas, hay dos controles fijos que no se pueden apagar:
 el **inventario enviado** para salir de Recolección/Recepción, y la **valuación cuadrada con

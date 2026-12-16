@@ -201,8 +201,9 @@ facturas enviadas.
 
 Con la app `cfdi_mx`, la sección *Facturación* de la orden muestra el **Estado CFDI** y el
 **Folio fiscal (UUID)** de su factura (y los de la factura del deducible en Aseguradora). Se
-actualizan solos al timbrar o cancelar el CFDI, y la lista se filtra por Estado CFDI. Es
-informativo: se puede completar Facturación sin timbrar.
+actualizan solos al timbrar o cancelar el CFDI, y la lista se filtra por Estado CFDI. Al
+completar Facturación con una factura sin CFDI vigente, la regla "Facturación: aviso de CFDI
+sin timbrar" **advierte** pero no bloquea; para exigir el timbrado, cámbiala a *Bloquear*.
 
 ### Conciliación bancaria
 
