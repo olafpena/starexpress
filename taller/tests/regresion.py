@@ -553,7 +553,8 @@ def preparar_cfdi(company, *clientes):
     emisor = frappe.get_doc("Emisor CFDI", nombre) if nombre else frappe.new_doc("Emisor CFDI")
     emisor.update({"company": company, "activo": 1, "rfc": "EKU9003173C9", "nombre_fiscal": "ESCUELA KEMPER URGATE",
                    "regimen_fiscal": regimen, "lugar_expedicion": "01000", "cuenta_iva_trasladado": iva,
-                   "pac": "Simulado", "ambiente": "Pruebas", "timbrar_al_enviar": 0})
+                   "pac": "Simulado", "ambiente": "Pruebas", "timbrar_al_enviar": 0,
+                   "certificado": None, "llave": None})  # el CSD del sitio es de otro RFC
     emisor.save()
     for c in clientes:
         frappe.db.set_value("Customer", c, {"tax_id": "URE180429TM6", "regimen_fiscal": regimen,
@@ -640,6 +641,59 @@ def cfdi_en_la_orden():
     with patch.object(type(meta), "has_field", lambda self, campo: False):
         documentos.calcular_cfdi(a1)
     verifica(not a1.estado_cfdi and not a1.uuid_cfdi, "sin cfdi_mx debe quedar vacío")
+
+
+@caso
+def sello_del_cfdi():
+    """Con CSD (autofirmado) la factura y el complemento de pago salen sellados; el emisor revisa el certificado."""
+    import importlib.util
+
+    if "cfdi_mx" not in frappe.get_installed_apps() or not importlib.util.find_spec("cfdi_mx.comprobante.csd_prueba"):
+        return
+    from lxml import etree
+
+    from cfdi_mx import timbrado
+    from cfdi_mx.comprobante import csd_prueba, sello
+
+    def xml(uuid):
+        url = frappe.db.get_value("Comprobante CFDI", {"uuid": uuid}, "xml")
+        contenido = frappe.get_doc("File", {"file_url": url}).get_content()
+        return etree.fromstring(contenido.encode() if isinstance(contenido, str) else contenido)
+
+    agencia = cliente("Agencia Sello", "Agencia")
+    o = orden_con_venta(agencia, [{"item_code": "MO-HOJ", "qty": 2}])
+    preparar_cfdi(o.company, agencia)
+    numero = csd_prueba.instalar(o.company)
+    emisor = frappe.get_doc("Emisor CFDI", {"company": o.company})
+    verifica(numero == emisor.no_certificado == csd_prueba.NO_CERTIFICADO, f"número del CSD: {numero}")
+    bloquea(lambda: csd_prueba.instalar(o.company), "ya tiene un CSD")
+
+    si = enviar_con_cfdi(documentos.crear_facturas(o.name)[0])
+    factura = xml(timbrado.timbrar_factura(si.name))
+    verifica(factura.get("NoCertificado") == numero and sello.verificar_comprobante(factura), "sello de la factura")
+    complemento = xml(timbrado.timbrar_pago(pagar_factura(si.name, 100, forma_pago_sat="03").name))
+    verifica(complemento.get("TipoDeComprobante") == "P" and sello.verificar_comprobante(complemento), "sello del complemento")
+
+    # Lo que el emisor no acepta
+    def con(**cambios):
+        doc = frappe.get_doc("Emisor CFDI", emisor.name)
+        doc.update(cambios)
+        return doc.save
+
+    def archivo(nombre, contenido, privado=1):
+        return frappe.get_doc({"doctype": "File", "file_name": nombre, "content": contenido,
+                               "is_private": privado}).insert().file_url
+
+    def csd(rfc, **opciones):
+        cer, key, contrasena = csd_prueba.generar(rfc, "REG", **opciones)
+        return {"certificado": archivo("reg.cer", cer), "llave": archivo("reg.key", key), "contrasena_llave": contrasena}
+
+    bloquea(con(ambiente="Producción"), "no sirve en ambiente Producción")
+    bloquea(con(contrasena_llave="otra"), "No se pudo abrir la llave")
+    bloquea(con(**csd("URE180429TM6")), "El CSD es del RFC URE180429TM6")
+    bloquea(con(**csd("EKU9003173C9", sucursal=None)), "es de una e.firma")
+    bloquea(con(llave=archivo("reg_publica.key", b"x", privado=0)), "como privados")
+    con(**csd("EKU9003173C9"))()
 
 
 @caso
