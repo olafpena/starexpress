@@ -3,6 +3,8 @@
 App de Frappe (v14/v15) con el DocType **Orden Taller**, el workflow
 **Flujo Hojalatería y Pintura** y un motor de **reglas de transición** configurable desde el Desk.
 
+Manual de usuario (flujo del taller, cobranza, CFDI): [docs/README.md](docs/README.md).
+
 ## Instalación
 
 ```bash
