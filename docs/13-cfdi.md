@@ -130,6 +130,18 @@ facturas, el complemento incluye solo las PPD.
   confirma con tu contador si corresponde.
 - En la lista de cobros, filtra **Estado CFDI** = *Sin timbrar* para ver los complementos que faltan.
 
+## Ventas a público en general
+
+Si el cliente no da su RFC, captura `XAXX010101000` en **RFC (Tax ID)**. No hace falta régimen, código
+postal ni uso del CFDI. Pregunta a tu contador cuál de las dos formas usa el taller:
+
+- **Una factura por venta**: tímbrala como cualquier otra; sale con el nombre del cliente.
+- **Factura global**: abre **Factura Global CFDI**, elige la periodicidad y la fecha, usa **Traer
+  facturas del periodo**, guarda, envía y **CFDI → Timbrar**. Cada orden muestra el folio fiscal de la global.
+
+Las ventas a crédito (PPD) y las que tienen devolución no entran en la global. El SAT da un plazo corto
+para emitirla al terminar el periodo: confírmalo con tu contador.
+
 ## PDF para el cliente
 
 En la factura o el cobro timbrado: **CFDI → PDF**. Trae los datos fiscales, los sellos y el código

@@ -697,6 +697,116 @@ def sello_del_cfdi():
 
 
 @caso
+def publico_en_general():
+    """RFC genérico: factura individual con el nombre del cliente, o varias juntas en una factura global."""
+    from frappe.utils import add_days
+
+    if "cfdi_mx" not in frappe.get_installed_apps() or not frappe.db.exists("DocType", "Factura Global CFDI"):
+        return
+    from lxml import etree
+
+    from cfdi_mx import timbrado
+    from cfdi_mx.cfdi.doctype.factura_global_cfdi.factura_global_cfdi import periodo
+
+    ns = {"c": "http://www.sat.gob.mx/cfd/4"}
+
+    def xml(uuid):
+        url = frappe.db.get_value("Comprobante CFDI", {"uuid": uuid}, "xml")
+        contenido = frappe.get_doc("File", {"file_url": url}).get_content()
+        return etree.fromstring(contenido.encode() if isinstance(contenido, str) else contenido)
+
+    def venta(c, qty, **campos):
+        o = orden(cliente=c, conceptos=[{"item_code": "MO-HOJ", "qty": qty}])
+        enviar("Sales Order", documentos.crear_ordenes_venta(o.name)[0])
+        o.reload()
+        si = frappe.get_doc("Sales Invoice", documentos.crear_facturas(o.name)[0])
+        si.update({"metodo_pago_sat": "PUE", "forma_pago_sat": "01", "uso_cfdi": None, **campos})
+        si.submit()
+        return o, si
+
+    verifica([str(d) for f in ("2026-12-16", "2026-02-10") for p in ("01 Diario", "02 Semanal", "03 Quincenal", "04 Mensual")
+              for d in periodo(p, f)] == [
+        "2026-12-16", "2026-12-16", "2026-12-14", "2026-12-20", "2026-12-16", "2026-12-31", "2026-12-01", "2026-12-31",
+        "2026-02-10", "2026-02-10", "2026-02-09", "2026-02-15", "2026-02-01", "2026-02-15", "2026-02-01", "2026-02-28"], "periodos")
+
+    ana, luis, general, otro = (cliente(n) for n in ("Ana Genérica", "Luis Genérico", "Mostrador", "Con RFC"))
+    company = frappe.defaults.get_global_default("company")
+    preparar_cfdi(company, otro)
+    for c in (ana, luis, general):
+        frappe.db.set_value("Customer", c, "tax_id", "xaxx010101000 ")
+    frappe.db.set_value("Customer", general, "nombre_fiscal", "Público en General")
+
+    # Individual: sin régimen ni código postal del cliente; el SAT los fija
+    _, si = venta(ana, 1)
+    verifica(si.uso_cfdi == "S01", f"uso CFDI: {si.uso_cfdi}")
+    r = xml(timbrado.timbrar_factura(si.name))
+    receptor = dict(r.find("c:Receptor", ns).attrib)
+    verifica(receptor == {"Rfc": "XAXX010101000", "Nombre": "REG ANA GENÉRICA", "DomicilioFiscalReceptor": "01000",
+                          "RegimenFiscalReceptor": "616", "UsoCFDI": "S01"}, f"receptor: {receptor}")
+    verifica(r.find("c:InformacionGlobal", ns) is None, "la individual no lleva InformacionGlobal")
+
+    # Global del día: junta las que siguen sin timbrar
+    o1, f1 = venta(ana, 2)
+    _, f2 = venta(luis, 4, forma_pago_sat="03")
+    _, f3 = venta(general, 1)
+    _, ppd = venta(luis, 1, metodo_pago_sat="PPD")
+    _, ajena = venta(otro, 1, uso_cfdi=frappe.db.get_value("Uso CFDI SAT", {}))
+    bloquea(lambda: timbrado.timbrar_factura(f3.name), "va en una Factura Global CFDI")
+    g = frappe.get_doc({"doctype": "Factura Global CFDI", "company": company, "periodicidad": "01 Diario", "fecha": nowdate()})
+    g.insert()
+    g.traer()
+    mias = {f1.name, f2.name, f3.name}
+    traidas = {f.factura for f in g.facturas}
+    verifica(mias <= traidas and not traidas & {si.name, ppd.name, ajena.name}, f"facturas del día: {traidas}")
+    g.set("facturas", [f for f in g.facturas if f.factura in mias])  # sin las del sitio
+    g.forma_pago_sat = None
+    g.save()
+    verifica(g.forma_pago_sat == "03", f"forma de pago de mayor importe: {g.forma_pago_sat}")
+    verifica(abs(g.total - sum(flt(f.grand_total) for f in (f1, f2, f3))) < 0.01, f"total: {g.total}")
+
+    def con(factura, **campos):
+        doc = frappe.get_doc("Factura Global CFDI", g.name)
+        doc.append("facturas", {"factura": factura})
+        doc.update(campos)
+        return doc.save
+
+    bloquea(con(si.name), "ya está timbrada")
+    bloquea(con(ppd.name), "es PPD")
+    bloquea(con(ajena.name), "RFC genérico")
+    bloquea(con(f1.name), "está repetida")
+    bloquea(con(f1.name, fecha=add_days(nowdate(), -1)), "es de otro periodo")
+
+    g.submit()
+    bloquea(lambda: timbrado.timbrar_factura(f1.name), "está en la factura global")
+    bloquea(lambda: frappe.get_doc("Sales Invoice", f1.name).cancel(), "está en la factura global")
+    g2 = frappe.get_doc({"doctype": "Factura Global CFDI", "company": company, "periodicidad": "04 Mensual",
+                         "fecha": nowdate(), "facturas": [{"factura": f1.name}]})
+    bloquea(g2.insert, "ya está en la factura global")
+
+    uuid = timbrado.timbrar_global(g.name)
+    r = xml(uuid)
+    info, hoy = dict(r.find("c:InformacionGlobal", ns).attrib), nowdate()
+    verifica(info == {"Periodicidad": "01", "Meses": hoy[5:7], "Año": hoy[:4]}, f"InformacionGlobal: {info}")
+    verifica(r.find("c:Receptor", ns).get("Nombre") == "PUBLICO EN GENERAL", "receptor de la global")
+    conceptos = [(c.get("NoIdentificacion"), c.get("ClaveProdServ"), c.get("ClaveUnidad"), c.get("Descripcion"))
+                 for c in r.findall("c:Conceptos/c:Concepto", ns)]
+    verifica(sorted(conceptos) == [(n, "01010101", "ACT", "Venta") for n in sorted(mias)], f"conceptos: {conceptos}")
+    verifica(abs(flt(r.get("Total")) - g.total) < 0.04, f"total del CFDI: {r.get('Total')} y {g.total}")
+    verifica(cfdi_de(o1)[:2] == ("Timbrado", uuid), f"la orden muestra la global: {cfdi_de(o1)}")
+    bloquea(lambda: timbrado.cancelar_cfdi(f1.name, "02"), "cancela el CFDI desde ahí")
+    bloquea(lambda: timbrado.descargar_pdf("Sales Invoice", f1.name), "se imprime desde ahí")
+    bloquea(lambda: frappe.get_doc("Factura Global CFDI", g.name).cancel(), "CFDI vigente")
+
+    # Cancelada la global, sus facturas quedan libres para timbrarse solas
+    timbrado.cancelar_cfdi_global(g.name, "02")
+    verifica(cfdi_de(o1)[0] == "Cancelado", f"CFDI global cancelado: {cfdi_de(o1)}")
+    frappe.get_doc("Factura Global CFDI", g.name).cancel()
+    libre = frappe.db.get_value("Sales Invoice", f1.name, ["estado_cfdi", "uuid_cfdi", "factura_global"])
+    verifica(tuple(libre) == ("Sin timbrar", None, None), f"facturas sueltas: {libre}")
+    verifica(timbrado.timbrar_factura(f1.name) == cfdi_de(o1)[1], "timbrarla sola después de la global")
+
+
+@caso
 def pdf_del_cfdi():
     """El PDF de la factura y del complemento salen del XML timbrado; sin timbrar no hay PDF."""
     import importlib.util
