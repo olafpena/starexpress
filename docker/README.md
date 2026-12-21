@@ -22,7 +22,7 @@ edita en el Desk (DocTypes, workspaces) queda en el repo de cada app: haz commit
 
 | Cambio | Qué correr |
 |---|---|
-| Código Python | `docker compose restart backend queue-short queue-long scheduler` |
+| Código Python | `docker compose restart backend pdf-local queue-short queue-long scheduler` |
 | DocTypes o patches | `docker compose exec backend bench --site frontend migrate` |
 | JS o CSS de `taller/public` | `docker compose exec backend bench build --app taller` |
 | Dependencias, `Containerfile` o versión de ERPNext | `docker compose up -d --build` |
@@ -48,3 +48,12 @@ docker compose exec backend bench --site frontend execute taller.tests.regresion
 
 Cambia `BASE_IMAGE` en `Containerfile` y la etiqueta `taller-local:v16.xx.x` en
 `compose.yml`, luego `docker compose up -d --build`.
+
+## PDF
+
+Los PDF los genera wkhtmltopdf dentro de `backend`, que pide el CSS y las imágenes a la dirección
+del sitio (`http://localhost:8080`; `create-site` deja `http_port` 8080 en el `site_config`). Dentro del
+contenedor esa dirección no existe: el servicio `pdf-local` (un nginx en la red de `backend`) la atiende,
+y también el puerto 80 para el encabezado y pie (`pdf-local.conf`). Si reinicias `backend`, reinicia
+también `pdf-local`; si no, los PDF de ERPNext fallan con *ConnectionRefusedError*.
+

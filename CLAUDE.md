@@ -81,7 +81,7 @@ docker compose logs -f create-site           # wait for exit 0 (creates site or 
 
 | After changing | Run (from `docker/`) |
 |---|---|
-| Python | `docker compose restart backend queue-short queue-long scheduler` |
+| Python | `docker compose restart backend pdf-local queue-short queue-long scheduler` (pdf-local shares backend's network; restart them together, then `frontend` if nginx gives 502) |
 | DocType JSON or patches | `docker compose exec backend bench --site frontend migrate` |
 | JS/CSS in `taller/public` | `docker compose exec backend bench build --app taller` |
 | Workflow config (`flujo/configuracion.py`) | `docker compose exec backend bench --site frontend execute taller.flujo.configuracion.instalar --kwargs "{'reconstruir': True}"` |
@@ -155,4 +155,7 @@ docker compose exec backend bench --site frontend execute taller.tests.regresion
   each item row carries its own `orden_taller` and project. `FacturaTaller` skips ERPNext's
   header-project check for these.
 - Shop photos and signatures are forced private (`File.after_insert`).
+- PDFs: wkhtmltopdf runs in `backend` and fetches CSS/images from the site URL (`http://localhost:8080`, from
+  `http_port` 8080 in site_config). The `pdf-local` service (nginx in backend's network, plus port 80 via
+  `docker/pdf-local.conf` for headers/footers) serves that address inside the container.
 - `taller.erp.limpieza.borrar` deletes all orders and linked ERPNext docs and cannot be undone.
