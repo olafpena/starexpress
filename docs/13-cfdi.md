@@ -142,6 +142,11 @@ postal ni uso del CFDI. Pregunta a tu contador cuál de las dos formas usa el ta
 Las ventas a crédito (PPD) y las que tienen devolución no entran en la global. El SAT da un plazo corto
 para emitirla al terminar el periodo: confírmalo con tu contador.
 
+Si el cliente devuelve algo de una venta que ya va en una global timbrada, haz la nota de crédito como
+siempre (**Crear → Devolución / Nota de crédito** en la factura) con método **PUE** y la forma en que le devolviste el
+dinero, y tímbrala. Sale a nombre de PUBLICO EN GENERAL y ligada a la factura global. Mientras esa nota
+esté vigente, la global no se puede cancelar.
+
 ## PDF para el cliente
 
 En la factura o el cobro timbrado: **CFDI → PDF**. Trae los datos fiscales, los sellos y el código

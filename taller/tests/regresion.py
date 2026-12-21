@@ -705,6 +705,8 @@ def publico_en_general():
         return
     from lxml import etree
 
+    from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_return
+
     from cfdi_mx import timbrado
     from cfdi_mx.cfdi.doctype.factura_global_cfdi.factura_global_cfdi import periodo
 
@@ -776,8 +778,17 @@ def publico_en_general():
     bloquea(con(f1.name), "está repetida")
     bloquea(con(f1.name, fecha=add_days(nowdate(), -1)), "es de otro periodo")
 
+    def devolucion(factura, **campos):
+        nc = make_sales_return(factura)
+        nc.update({"metodo_pago_sat": "PUE", "forma_pago_sat": "01", **campos})
+        return nc
+
     g.submit()
     bloquea(lambda: timbrado.timbrar_factura(f1.name), "está en la factura global")
+    antes = devolucion(f3.name)
+    antes.submit()
+    bloquea(lambda: timbrado.timbrar_factura(antes.name), "no tiene un CFDI timbrado")
+    frappe.get_doc("Sales Invoice", antes.name).cancel()
     bloquea(lambda: frappe.get_doc("Sales Invoice", f1.name).cancel(), "está en la factura global")
     g2 = frappe.get_doc({"doctype": "Factura Global CFDI", "company": company, "periodicidad": "04 Mensual",
                          "fecha": nowdate(), "facturas": [{"factura": f1.name}]})
@@ -796,6 +807,30 @@ def publico_en_general():
     bloquea(lambda: timbrado.cancelar_cfdi(f1.name, "02"), "cancela el CFDI desde ahí")
     bloquea(lambda: timbrado.descargar_pdf("Sales Invoice", f1.name), "se imprime desde ahí")
     bloquea(lambda: frappe.get_doc("Factura Global CFDI", g.name).cancel(), "CFDI vigente")
+
+    # Nota de crédito de una venta en la global (guía del CFDI global, apéndice 2)
+    bloquea(devolucion(f2.name, metodo_pago_sat="PPD").submit, "Método de pago PUE")
+    nc = devolucion(f2.name)
+    nc.insert()
+    verifica(not nc.factura_global and not nc.uuid_cfdi and nc.uso_cfdi == "G02",
+             f"la devolución: global {nc.factura_global}, uuid {nc.uuid_cfdi}, uso {nc.uso_cfdi}")
+    nc.submit()
+    r = xml(timbrado.timbrar_factura(nc.name))
+    cabecera = {k: r.get(k) for k in ("TipoDeComprobante", "MetodoPago", "FormaPago")}
+    verifica(cabecera == {"TipoDeComprobante": "E", "MetodoPago": "PUE", "FormaPago": "01"}, f"nota: {cabecera}")
+    receptor = dict(r.find("c:Receptor", ns).attrib)
+    verifica(receptor == {"Rfc": "XAXX010101000", "Nombre": "PUBLICO EN GENERAL", "DomicilioFiscalReceptor": "01000",
+                          "RegimenFiscalReceptor": "616", "UsoCFDI": "G02"}, f"receptor de la nota: {receptor}")
+    rel = r.find("c:CfdiRelacionados", ns)
+    verifica((rel.get("TipoRelacion"), rel.find("c:CfdiRelacionado", ns).get("UUID")) == ("01", uuid),
+             "la nota se relaciona con la global")
+    verifica(r.find("c:InformacionGlobal", ns) is None, "la nota no lleva InformacionGlobal")
+    conceptos = [(c.get("NoIdentificacion"), c.get("ClaveProdServ"), c.get("ClaveUnidad"))
+                 for c in r.findall("c:Conceptos/c:Concepto", ns)]
+    verifica(conceptos == [(f2.name, "84111506", "ACT")], f"conceptos de la nota: {conceptos}")
+    verifica(abs(flt(r.get("Total")) - abs(flt(nc.grand_total))) < 0.01, f"total de la nota: {r.get('Total')}")
+    bloquea(lambda: timbrado.cancelar_cfdi_global(g.name, "02"), "notas de crédito timbradas")
+    timbrado.cancelar_cfdi(nc.name, "02")
 
     # Cancelada la global, sus facturas quedan libres para timbrarse solas
     timbrado.cancelar_cfdi_global(g.name, "02")
