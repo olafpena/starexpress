@@ -840,6 +840,20 @@ def publico_en_general():
     verifica(tuple(libre) == ("Sin timbrar", None, None), f"facturas sueltas: {libre}")
     verifica(timbrado.timbrar_factura(f1.name) == cfdi_de(o1)[1], "timbrarla sola después de la global")
 
+    # Nota de crédito de la factura individual: uso G02 (devoluciones), relacionada con la factura
+    uuid_si = frappe.db.get_value("Sales Invoice", si.name, "uuid_cfdi")
+    nc = make_sales_return(si.name)
+    nc.update({"metodo_pago_sat": "PUE", "forma_pago_sat": "01"})
+    nc.submit()
+    verifica(nc.uso_cfdi == "G02", f"uso de la nota individual: {nc.uso_cfdi}")
+    r = xml(timbrado.timbrar_factura(nc.name))
+    receptor = dict(r.find("c:Receptor", ns).attrib)
+    verifica(receptor == {"Rfc": "XAXX010101000", "Nombre": "REG ANA GENÉRICA", "DomicilioFiscalReceptor": "01000",
+                          "RegimenFiscalReceptor": "616", "UsoCFDI": "G02"}, f"receptor de la nota individual: {receptor}")
+    rel = r.find("c:CfdiRelacionados", ns)
+    verifica((rel.get("TipoRelacion"), rel.find("c:CfdiRelacionado", ns).get("UUID")) == ("01", uuid_si),
+             "la nota individual se relaciona con su factura")
+
 
 @caso
 def pdf_del_cfdi():
